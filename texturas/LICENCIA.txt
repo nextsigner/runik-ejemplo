@@ -1,0 +1,9 @@
+Texturas de Sol, Mercurio, Venus, Tierra, Luna, Marte, Júpiter, Saturno (y anillos),
+Urano, Neptuno y fondo de estrellas:
+  Solar System Scope - https://www.solarsystemscope.com/textures
+  Copyright (c) 2010-2017, Solar System Scope
+  Licencia: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Cambios: reducidas a 1024x512 (estrellas a 2048x1024); anillos recortados de la
+  versión incluida en el ejemplo planets-qml de Qt 3D.
+
+pluton.jpg: textura procedural propia, estilizada (no es un mapa real de Plutón).

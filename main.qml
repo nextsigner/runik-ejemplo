@@ -3,8 +3,9 @@ import QtQuick.Controls
 import QtQuick3D
 
 // Sistema Solar 3D para Runik (QtQuick3D).
-// Tocá un planeta (o su botón) para viajar hasta él. Pensado para verse
-// en pantalla grande. Tamaños y distancias NO están a escala real.
+// Tocá un cuerpo (o su botón) para viajar hasta él. Arrastrá para girar la
+// vista y pellizcá para acercar/alejar. Tamaños y distancias NO están a escala.
+// Texturas: Solar System Scope (CC BY 4.0), salvo Plutón (textura propia).
 
 Window {
     id: app
@@ -18,39 +19,51 @@ Window {
     property real t: 0                 // tiempo de simulación (s)
     property real velocidad: 1
     property bool pausa: false
-    property int sel: -1               // -1 vista general · 0 Sol · 1..8 planetas
+    property int sel: -1               // -1 vista general · 0 Sol · 1..9 cuerpos
     property bool recorrido: false
+
+    // Cámara: gira alrededor del objetivo (yaw/pitch en grados, distancia)
+    property string modo: "seguir"     // seguir · manual · arriba · costado
+    property real camYaw: 0
+    property real camPitch: 32
+    property real camDist: 1400
+    property real zoom: 1
     property vector3d mirando: Qt.vector3d(0, 0, 0)
 
-    // r: radio visual · d: distancia visual · per: período orbital en años
+    onSelChanged: zoom = 1
+
+    // r: radio visual · d: distancia visual · per: período orbital (años) · inc: inclinación de la órbita
     readonly property var cuerpos: [
-        { n: "Sol", r: 60, d: 0, per: 1, col: "#ffcc33",
+        { n: "Sol", r: 60, d: 0, per: 1, inc: 0, col: "#ffcc33", tex: "sol.jpg",
           dato: [["Tipo", "Estrella enana amarilla (G2V)"], ["Diámetro", "1.392.700 km"], ["Edad", "Unos 4.600 millones de años"], ["Masa", "El 99,8 % de todo el sistema solar"]],
           curio: "Su luz tarda unos 8 minutos y 20 segundos en llegar a la Tierra." },
-        { n: "Mercurio", r: 6, d: 110, per: 0.241, col: "#a8a39d",
+        { n: "Mercurio", r: 6, d: 110, per: 0.241, inc: 0, col: "#a8a39d", tex: "mercurio.jpg",
           dato: [["Diámetro", "4.879 km"], ["Distancia al Sol", "57,9 millones de km"], ["Rotación", "59 días terrestres"], ["Año", "88 días"], ["Lunas", "0"]],
           curio: "Es el planeta más chico y el más cercano al Sol, pero no el más caliente." },
-        { n: "Venus", r: 10, d: 150, per: 0.615, col: "#e8c27a",
+        { n: "Venus", r: 10, d: 150, per: 0.615, inc: 0, col: "#e8c27a", tex: "venus.jpg",
           dato: [["Diámetro", "12.104 km"], ["Distancia al Sol", "108,2 millones de km"], ["Rotación", "243 días (al revés)"], ["Año", "225 días"], ["Lunas", "0"]],
           curio: "Es el más caliente por su atmósfera densa, y su día dura más que su año." },
-        { n: "Tierra", r: 11, d: 200, per: 1, col: "#3b7ddd",
+        { n: "Tierra", r: 11, d: 200, per: 1, inc: 0, col: "#3b7ddd", tex: "tierra.jpg",
           dato: [["Diámetro", "12.742 km"], ["Distancia al Sol", "149,6 millones de km"], ["Rotación", "24 horas"], ["Año", "365,25 días"], ["Lunas", "1 (la Luna)"]],
           curio: "El único lugar conocido con vida. El 71 % de su superficie es agua." },
-        { n: "Marte", r: 8, d: 250, per: 1.881, col: "#c1440e",
+        { n: "Marte", r: 8, d: 250, per: 1.881, inc: 0, col: "#c1440e", tex: "marte.jpg",
           dato: [["Diámetro", "6.779 km"], ["Distancia al Sol", "227,9 millones de km"], ["Rotación", "24 h 37 min"], ["Año", "687 días"], ["Lunas", "2 (Fobos y Deimos)"]],
           curio: "Tiene el Monte Olimpo, el volcán más grande del sistema solar." },
-        { n: "Júpiter", r: 30, d: 360, per: 11.86, col: "#d2a679",
+        { n: "Júpiter", r: 30, d: 360, per: 11.86, inc: 0, col: "#d2a679", tex: "jupiter.jpg",
           dato: [["Diámetro", "139.820 km"], ["Distancia al Sol", "778,5 millones de km"], ["Rotación", "9 h 56 min"], ["Año", "11,9 años"], ["Lunas", "Más de 90"]],
           curio: "La Gran Mancha Roja es una tormenta más grande que la Tierra." },
-        { n: "Saturno", r: 25, d: 470, per: 29.46, col: "#e3cf96",
+        { n: "Saturno", r: 25, d: 470, per: 29.46, inc: 0, col: "#e3cf96", tex: "saturno.jpg",
           dato: [["Diámetro", "116.460 km"], ["Distancia al Sol", "1.434 millones de km"], ["Rotación", "10 h 33 min"], ["Año", "29,5 años"], ["Lunas", "Más de 140"]],
           curio: "Es tan poco denso que, en una pileta gigante, flotaría." },
-        { n: "Urano", r: 17, d: 560, per: 84.01, col: "#9fe3e8",
+        { n: "Urano", r: 17, d: 560, per: 84.01, inc: 0, col: "#9fe3e8", tex: "urano.jpg",
           dato: [["Diámetro", "50.724 km"], ["Distancia al Sol", "2.871 millones de km"], ["Rotación", "17 h 14 min"], ["Año", "84 años"], ["Lunas", "Más de 25"]],
           curio: "Gira acostado: su eje está inclinado casi 98 grados." },
-        { n: "Neptuno", r: 16, d: 640, per: 164.8, col: "#3f5fe0",
+        { n: "Neptuno", r: 16, d: 640, per: 164.8, inc: 0, col: "#3f5fe0", tex: "neptuno.jpg",
           dato: [["Diámetro", "49.244 km"], ["Distancia al Sol", "4.495 millones de km"], ["Rotación", "16 h 6 min"], ["Año", "165 años"], ["Lunas", "Más de 14"]],
-          curio: "Tiene los vientos más rápidos del sistema solar: más de 2.000 km/h." }
+          curio: "Tiene los vientos más rápidos del sistema solar: más de 2.000 km/h." },
+        { n: "Plutón", r: 5, d: 730, per: 248, inc: 17, col: "#d9bfa0", tex: "pluton.jpg",
+          dato: [["Tipo", "Planeta enano (desde 2006)"], ["Diámetro", "2.377 km"], ["Distancia al Sol", "5.906 millones de km (media)"], ["Rotación", "6,4 días (al revés)"], ["Año", "248 años"], ["Lunas", "5 (la mayor es Caronte)"]],
+          curio: "Su órbita está inclinada 17° y es tan alargada que a veces queda más cerca del Sol que Neptuno. En 2015 la sonda New Horizons fotografió su gran «corazón» de hielo." }
     ]
 
     function posDe(i) {
@@ -59,12 +72,28 @@ Window {
         return o ? o.planeta.scenePosition : Qt.vector3d(0, 0, 0)
     }
 
+    function distBase() {
+        if (sel < 0) return 1450 * (height > width ? 1.5 : 1)
+        let c = cuerpos[sel]
+        let d = c.r * (sel === 0 ? 4.5 : 5.5) + 20
+        if (c.n === "Saturno") d *= 1.4          // que entren los anillos
+        if (c.n === "Plutón") d += 15
+        return d
+    }
+
     function siguiente(paso) {
         let n = cuerpos.length
         sel = sel < 0 ? (paso > 0 ? 0 : n - 1) : (sel + paso + n) % n
     }
 
-    // Animación: órbitas + cámara que sigue al cuerpo elegido
+    function difAng(a) { return ((a % 360) + 540) % 360 - 180 }
+
+    function ponerModo(m) {
+        modo = m
+        zoom = 1
+    }
+
+    // Animación: órbitas + cámara
     Timer {
         interval: 16
         running: true
@@ -72,27 +101,43 @@ Window {
         onTriggered: {
             if (!app.pausa) app.t += 0.016 * app.velocidad
 
-            let objetivo, deseada
-            if (app.sel < 0) {
-                objetivo = Qt.vector3d(0, 0, 0)
-                let lejos = app.height > app.width ? 1.6 : 1.0
-                deseada = Qt.vector3d(0, 650 * lejos, 1050 * lejos)
-            } else {
-                objetivo = app.posDe(app.sel)
-                let c = app.cuerpos[app.sel]
-                let dist = c.r * (app.sel === 0 ? 4.5 : 5.5) + 20
-                if (app.sel === 6) dist *= 1.4          // Saturno: que entren los anillos
-                // La cámara se pone del lado iluminado (entre el Sol y el planeta)
-                let haciaSol = app.sel === 0 ? Qt.vector3d(0.3, 0, 1).normalized() : objetivo.times(-1).normalized()
-                deseada = objetivo.plus(haciaSol.times(dist)).plus(Qt.vector3d(0, dist * 0.35, 0))
-            }
-            camara.position = camara.position.plus(deseada.minus(camara.position).times(0.06))
+            let objetivo = app.posDe(app.sel)
             app.mirando = app.mirando.plus(objetivo.minus(app.mirando).times(0.12))
+
+            // Ángulo "del lado iluminado": desde el planeta mirando hacia el Sol
+            let yawSol = app.sel > 0 ? Math.atan2(-objetivo.x, -objetivo.z) * 180 / Math.PI : 17
+            let tDist = app.distBase() * app.zoom
+
+            if (app.modo === "manual") {
+                app.camDist += (tDist - app.camDist) * 0.15
+            } else {
+                let tYaw, tPitch
+                if (app.modo === "seguir") {
+                    tYaw = app.sel < 0 ? app.t * 3 : yawSol
+                    tPitch = app.sel < 0 ? 32 : 19
+                } else if (app.modo === "arriba") {
+                    tYaw = app.camYaw
+                    tPitch = 85
+                    tDist *= 1.3
+                } else {   // costado
+                    tYaw = app.sel < 0 ? app.camYaw : yawSol
+                    tPitch = 4
+                    tDist *= 1.2
+                }
+                app.camYaw += app.difAng(tYaw - app.camYaw) * 0.06
+                app.camPitch += (tPitch - app.camPitch) * 0.06
+                app.camDist += (tDist - app.camDist) * 0.06
+            }
+
+            let ry = app.camYaw * Math.PI / 180
+            let rp = app.camPitch * Math.PI / 180
+            let off = Qt.vector3d(Math.cos(rp) * Math.sin(ry), Math.sin(rp), Math.cos(rp) * Math.cos(ry)).times(app.camDist)
+            camara.position = app.mirando.plus(off)
             camara.lookAt(app.mirando)
         }
     }
 
-    // Recorrido automático: cambia de planeta cada 12 s
+    // Recorrido automático: cambia de cuerpo cada 12 s
     Timer {
         interval: 12000
         repeat: true
@@ -100,38 +145,34 @@ Window {
         onTriggered: app.siguiente(1)
     }
 
-    // Estrellas de fondo
-    Canvas {
-        anchors.fill: parent
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            let ctx = getContext("2d")
-            ctx.fillStyle = "#03040a"
-            ctx.fillRect(0, 0, width, height)
-            for (let i = 0; i < 350; i++) {
-                ctx.fillStyle = Qt.rgba(1, 1, 1, 0.3 + Math.random() * 0.7)
-                let s = Math.random() < 0.08 ? 2 : 1
-                ctx.fillRect(Math.random() * width, Math.random() * height, s, s)
-            }
-        }
-    }
-
     View3D {
         id: vista
         anchors.fill: parent
         environment: SceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
+            clearColor: "black"
+            backgroundMode: SceneEnvironment.Color
             antialiasingMode: SceneEnvironment.MSAA
             antialiasingQuality: SceneEnvironment.Medium
         }
 
         PerspectiveCamera {
             id: camara
-            position: Qt.vector3d(0, 650, 1050)
+            position: Qt.vector3d(0, 750, 1200)
             clipNear: 1
-            clipFar: 20000
+            clipFar: 30000
             fieldOfView: 50
+        }
+
+        // Cielo de estrellas: esfera gigante vista desde adentro
+        Model {
+            source: "#Sphere"
+            scale: Qt.vector3d(200, 200, 200)
+            position: camara.position
+            materials: PrincipledMaterial {
+                baseColorMap: Texture { source: "texturas/estrellas.jpg" }
+                lighting: PrincipledMaterial.NoLighting
+                cullMode: Material.FrontFaceCulling
+            }
         }
 
         // La luz sale del Sol
@@ -141,7 +182,7 @@ Window {
             constantFade: 1
             linearFade: 0
             quadraticFade: 0
-            ambientColor: Qt.rgba(0.06, 0.06, 0.08, 1)
+            ambientColor: Qt.rgba(0.07, 0.07, 0.09, 1)
         }
 
         // Sol
@@ -152,16 +193,16 @@ Window {
             scale: Qt.vector3d(1.2, 1.2, 1.2)
             eulerRotation.y: app.t * 5
             materials: PrincipledMaterial {
-                baseColor: "#ffcc33"
+                baseColorMap: Texture { source: "texturas/sol.jpg" }
                 lighting: PrincipledMaterial.NoLighting
             }
         }
         // Halo del Sol
         Model {
             source: "#Sphere"
-            scale: Qt.vector3d(1.45, 1.45, 1.45)
+            scale: Qt.vector3d(1.42, 1.42, 1.42)
             materials: PrincipledMaterial {
-                baseColor: Qt.rgba(1, 0.6, 0.1, 0.18)
+                baseColor: Qt.rgba(1, 0.6, 0.1, 0.16)
                 lighting: PrincipledMaterial.NoLighting
                 alphaMode: PrincipledMaterial.Blend
             }
@@ -171,68 +212,108 @@ Window {
             id: planetas
             model: app.cuerpos.length - 1
             delegate: Node {
-                id: orbita
+                id: plano
                 property var c: app.cuerpos[index + 1]
                 property alias planeta: p
-                // Fase inicial distinta para cada planeta
-                eulerRotation.y: (index * 47) + app.t * 18 / c.per
+                eulerRotation.x: c.inc          // inclinación de la órbita
 
                 Node {
-                    id: p
-                    x: orbita.c.d
+                    id: orbita
+                    // Fase inicial distinta para cada cuerpo
+                    eulerRotation.y: (index * 47) + app.t * 18 / plano.c.per
 
-                    Model {
-                        property int idx: index + 1
-                        source: "#Sphere"
-                        pickable: true
-                        scale: Qt.vector3d(orbita.c.r / 50, orbita.c.r / 50, orbita.c.r / 50)
-                        eulerRotation.z: orbita.c.n === "Urano" ? 98 : 0
-                        eulerRotation.y: app.t * 40
-                        materials: PrincipledMaterial {
-                            baseColor: orbita.c.col
-                            roughness: 0.85
-                            metalness: 0
-                        }
-                    }
-
-                    // Anillos de Saturno
-                    Model {
-                        property int idx: index + 1
-                        visible: orbita.c.n === "Saturno"
-                        pickable: visible
-                        source: "#Cylinder"
-                        eulerRotation.z: 22
-                        scale: Qt.vector3d(orbita.c.r * 2.3 / 50, 0.003, orbita.c.r * 2.3 / 50)
-                        materials: PrincipledMaterial {
-                            baseColor: Qt.rgba(0.85, 0.78, 0.6, 0.55)
-                            alphaMode: PrincipledMaterial.Blend
-                            cullMode: Material.NoCulling
-                            roughness: 1
-                        }
-                    }
-
-                    // La Luna
                     Node {
-                        visible: orbita.c.n === "Tierra"
-                        eulerRotation.y: app.t * 120
+                        id: p
+                        x: plano.c.d
+                        eulerRotation.x: -plano.c.inc   // el planeta queda derecho
+
                         Model {
-                            x: 22
+                            property int idx: index + 1
                             source: "#Sphere"
-                            scale: Qt.vector3d(0.06, 0.06, 0.06)
-                            materials: PrincipledMaterial { baseColor: "#cfcfcf"; roughness: 1 }
+                            pickable: true
+                            scale: Qt.vector3d(plano.c.r / 50, plano.c.r / 50, plano.c.r / 50)
+                            eulerRotation.z: plano.c.n === "Urano" ? 98 : 0
+                            eulerRotation.y: app.t * 40
+                            materials: PrincipledMaterial {
+                                baseColorMap: Texture { source: "texturas/" + plano.c.tex }
+                                roughness: 0.85
+                                metalness: 0
+                            }
+                        }
+
+                        // Anillos de Saturno
+                        Node {
+                            visible: plano.c.n === "Saturno"
+                            eulerRotation.z: 22
+                            Model {
+                                property int idx: index + 1
+                                pickable: parent.visible
+                                source: "#Rectangle"
+                                eulerRotation.x: -90
+                                scale: Qt.vector3d(plano.c.r * 4.7 / 100, plano.c.r * 4.7 / 100, 1)
+                                materials: PrincipledMaterial {
+                                    baseColorMap: Texture { source: "texturas/anillos.png" }
+                                    alphaMode: PrincipledMaterial.Blend
+                                    cullMode: Material.NoCulling
+                                    roughness: 1
+                                }
+                            }
+                        }
+
+                        // La Luna
+                        Node {
+                            visible: plano.c.n === "Tierra"
+                            eulerRotation.y: app.t * 120
+                            Model {
+                                x: 22
+                                source: "#Sphere"
+                                scale: Qt.vector3d(0.06, 0.06, 0.06)
+                                materials: PrincipledMaterial {
+                                    baseColorMap: Texture { source: "texturas/luna.jpg" }
+                                    roughness: 1
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        MouseArea {
+        // Gestos: tocar = visitar · arrastrar = girar · pellizcar/rueda = zoom
+        PinchArea {
             anchors.fill: parent
-            onClicked: (m) => {
-                let r = vista.pick(m.x, m.y)
-                if (r.objectHit && r.objectHit.idx !== undefined) {
-                    app.recorrido = false
-                    app.sel = r.objectHit.idx
+            property real zoomInicial: 1
+            onPinchStarted: zoomInicial = app.zoom
+            onPinchUpdated: (pinch) => {
+                app.zoom = Math.max(0.25, Math.min(4, zoomInicial / pinch.scale))
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                property real ux: 0
+                property real uy: 0
+                property real total: 0
+                onPressed: (m) => { ux = m.x; uy = m.y; total = 0 }
+                onPositionChanged: (m) => {
+                    let dx = m.x - ux
+                    let dy = m.y - uy
+                    ux = m.x; uy = m.y
+                    total += Math.abs(dx) + Math.abs(dy)
+                    if (total < 12) return
+                    if (app.modo !== "manual") app.modo = "manual"
+                    app.camYaw -= dx * 0.3
+                    app.camPitch = Math.max(-85, Math.min(85, app.camPitch + dy * 0.3))
+                }
+                onClicked: (m) => {
+                    if (total >= 12) return
+                    let r = vista.pick(m.x, m.y)
+                    if (r.objectHit && r.objectHit.idx !== undefined) {
+                        app.recorrido = false
+                        app.sel = r.objectHit.idx
+                    }
+                }
+                onWheel: (w) => {
+                    app.zoom = Math.max(0.25, Math.min(4, app.zoom * (w.angleDelta.y > 0 ? 0.9 : 1.1)))
                 }
             }
         }
@@ -246,6 +327,8 @@ Window {
             if (ev.key === Qt.Key_Right) app.siguiente(1)
             else if (ev.key === Qt.Key_Left) app.siguiente(-1)
             else if (ev.key === Qt.Key_Space) app.pausa = !app.pausa
+            else if (ev.key === Qt.Key_Plus) app.zoom = Math.max(0.25, app.zoom * 0.9)
+            else if (ev.key === Qt.Key_Minus) app.zoom = Math.min(4, app.zoom * 1.1)
             else if (ev.key === Qt.Key_Escape) { if (app.sel >= 0) app.sel = -1; else Qt.quit() }
         }
     }
@@ -277,11 +360,43 @@ Window {
         width: app.width * 0.6
         layoutDirection: Qt.RightToLeft
         spacing: app.fs * 0.5
-        Chip { fs: app.fs; texto: app.pausa ? "▶ Seguir" : "⏸ Pausa"; onClick: app.pausa = !app.pausa }
-        Chip { fs: app.fs; texto: "Velocidad x" + app.velocidad; onClick: app.velocidad = app.velocidad >= 8 ? 0.5 : app.velocidad * 2 }
-        Chip { fs: app.fs; texto: "Recorrido"; activo: app.recorrido; onClick: { app.recorrido = !app.recorrido; if (app.recorrido && app.sel < 0) app.sel = 0 } }
-        Chip { fs: app.fs; texto: "Vista general"; activo: app.sel < 0; onClick: { app.sel = -1; app.recorrido = false } }
         Chip { fs: app.fs; texto: "Salir"; onClick: Qt.quit() }
+        Chip { fs: app.fs; texto: "Vista general"; activo: app.sel < 0; onClick: { app.sel = -1; app.recorrido = false } }
+        Chip { fs: app.fs; texto: "Recorrido"; activo: app.recorrido; onClick: { app.recorrido = !app.recorrido; if (app.recorrido && app.sel < 0) app.sel = 0 } }
+        Chip { fs: app.fs; texto: "Velocidad x" + app.velocidad; onClick: app.velocidad = app.velocidad >= 8 ? 0.5 : app.velocidad * 2 }
+        Chip { fs: app.fs; texto: app.pausa ? "▶ Seguir" : "⏸ Pausa"; onClick: app.pausa = !app.pausa }
+    }
+
+    // --- Modos de vista (derecha) ---
+    Column {
+        anchors.right: parent.right
+        anchors.rightMargin: app.fs
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: app.fs * 0.4
+        Text {
+            text: "VISTA"
+            color: "#8fa0c8"
+            font.pixelSize: app.fs * 0.7
+            font.bold: true
+            anchors.right: parent.right
+        }
+        Chip { fs: app.fs; anchors.right: parent.right; texto: "🎥 Seguir"; activo: app.modo === "seguir"; onClick: app.ponerModo("seguir") }
+        Chip { fs: app.fs; anchors.right: parent.right; texto: "✋ Manual"; activo: app.modo === "manual"; onClick: app.ponerModo("manual") }
+        Chip { fs: app.fs; anchors.right: parent.right; texto: "⬇ Desde arriba"; activo: app.modo === "arriba"; onClick: app.ponerModo("arriba") }
+        Chip { fs: app.fs; anchors.right: parent.right; texto: "➡ De costado"; activo: app.modo === "costado"; onClick: app.ponerModo("costado") }
+        Row {
+            anchors.right: parent.right
+            spacing: app.fs * 0.4
+            Chip { fs: app.fs; texto: "－"; onClick: app.zoom = Math.min(4, app.zoom * 1.25) }
+            Chip { fs: app.fs; texto: "＋"; onClick: app.zoom = Math.max(0.25, app.zoom * 0.8) }
+        }
+        Text {
+            text: "Arrastrá para girar\nPellizcá para zoom"
+            color: "#6f7ca0"
+            font.pixelSize: app.fs * 0.6
+            horizontalAlignment: Text.AlignRight
+            anchors.right: parent.right
+        }
     }
 
     // --- Ficha del cuerpo elegido ---
@@ -333,7 +448,7 @@ Window {
         }
     }
 
-    // --- Barra de planetas ---
+    // --- Barra de cuerpos ---
     Flickable {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: app.fs * 0.8
@@ -360,13 +475,12 @@ Window {
     }
 
     Text {
-        anchors.right: parent.right
-        anchors.rightMargin: app.fs
+        x: app.fs
         anchors.bottom: parent.bottom
         anchors.bottomMargin: app.fs * 4
-        text: "Tamaños y distancias no están a escala"
+        text: "Tamaños y distancias no están a escala · Texturas: Solar System Scope (CC BY 4.0)"
         color: "#556080"
-        font.pixelSize: app.fs * 0.6
+        font.pixelSize: app.fs * 0.55
     }
 
     // Botón tipo "chip" (recibe todo por propiedades)
