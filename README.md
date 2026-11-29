@@ -11,7 +11,7 @@ Adaptación a **Qt 6 / QtQuick3D** de la rueda zodiacal 3D de [nextsigner/zool3d
 - Al cargar una carta, la rueda gira hasta dejar el Ascendente a la izquierda.
 
 ## Estado
-✅ **Probado y funcionando** en Runik v1.11.24.0 (Qt 6.11.0, Android) el 29/11/2026. Esta versión quedó marcada con la etiqueta `zool3d-qt6-v1` y guardada en la rama `zool3d-qt6`.
+✅ **Probado y funcionando** en Runik v1.11.24.0 (Qt 6.11.0, Android) el 29/11/2026. Esta versión quedó guardada en la rama `zool3d-qt6`.
 
 ## Estructura
 - `main.qml`: lanzador mínimo (solo QtQuick). Carga `Carta.qml` y, si falla, muestra el error de QML en pantalla para copiarlo, en vez de que Runik se cierre.
