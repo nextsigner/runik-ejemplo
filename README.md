@@ -10,6 +10,15 @@ Adaptación a **Qt 6 / QtQuick3D** de la rueda zodiacal 3D de [nextsigner/zool3d
 - **Cámara Giro** (como `cameraGiro`): se ubica detrás del centro y mira hacia el cuerpo elegido. Además hay vista **Frente**, **Cuerpo** (cerca del elegido) y **Libre** (arrastrar para girar, pellizcar para zoom).
 - Al cargar una carta, la rueda gira hasta dejar el Ascendente a la izquierda.
 
+## Estado
+✅ **Probado y funcionando** en Runik v1.11.24.0 (Qt 6.11.0, Android) el 29/11/2026. Esta versión quedó marcada con la etiqueta `zool3d-qt6-v1` y guardada en la rama `zool3d-qt6`.
+
+## Estructura
+- `main.qml`: lanzador mínimo (solo QtQuick). Carga `Carta.qml` y, si falla, muestra el error de QML en pantalla para copiarlo, en vez de que Runik se cierre.
+- `Carta.qml`: la rueda zodiacal 3D, el formulario de datos y los pedidos a Swiss Ephemeris.
+- `ArcosZodiaco.qml`: los 12 arcos de signos y las marcas de grados con `ProceduralMesh` (si falta `QtQuick3D.Helpers`, se usan bloques de respaldo).
+- `imgs/`: texturas y glifos tomados de zool3d.
+
 ## Datos: como zoolandv2
 `getSweJson()` pide a `swe.getHousesPos(...)` y `swe.getBodiePosJson(...)` con los mismos índices de cuerpos que zoolandv2 (`aIndexSweBodies`) y arma el mismo JSON: `ph` (casas), `pc.cN` (cuerpos, con `ih`) y `params`. El Nodo Sur se calcula opuesto al Norte. Con **✎ Datos** se cambian la fecha, la hora, el GMT, el lugar (con búsqueda de latitud, longitud y altitud) y el sistema de casas.
 
