@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick3D
+import swe 1.0
 
-// Sistema Solar 3D para Runik (QtQuick3D).
-// Tocá un cuerpo (o su botón) para viajar hasta él. Arrastrá para girar la
-// vista y pellizcá para acercar/alejar. Tamaños y distancias NO están a escala.
-// Texturas: Solar System Scope (CC BY 4.0), salvo Plutón (textura propia).
+// Cielo Astrológico 3D para Runik.
+// Cargás fecha, hora, GMT y lugar, y te parás en ese punto de la Tierra
+// a mirar el cielo: la banda zodiacal (20° de ancho), las casas, los
+// ángulos (ASC, DSC, MC, FC) y los cuerpos, calculados con Swiss Ephemeris.
+// El suelo es semitransparente para ver lo que está debajo del horizonte.
 
 Window {
     id: app
@@ -13,511 +15,767 @@ Window {
     width: Qt.platform.os === 'android' ? Screen.width : 1280
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
-    title: "Sistema Solar 3D"
+    title: "Cielo Astrológico 3D"
 
-    property real fs: Math.max(12, Math.min(width, height) * 0.032)
-    property real t: 0                 // tiempo de simulación (s)
-    property real velocidad: 1
-    property bool pausa: false
-    property int sel: -1               // -1 vista general · 0 Sol · 1..9 cuerpos
-    property bool recorrido: false
+    property bool retrato: height > width
+    property real fs: Math.max(12, Math.min(width, height) * 0.03)
+    property real fsB: retrato ? Math.max(fs, width * 0.038) : fs
 
-    // Cámara: gira alrededor del objetivo (yaw/pitch en grados, distancia)
-    property string modo: "seguir"     // seguir · manual · arriba · costado
-    property real camYaw: 0
-    property real camPitch: 32
-    property real camDist: 1400
-    property real zoom: 1
-    property vector3d mirando: Qt.vector3d(0, 0, 0)
+    Swe { id: swe }
 
-    onSelChanged: zoom = 1
+    // ---------- Datos de entrada ----------
+    property int dia: 1
+    property int mes: 1
+    property int anio: 2026
+    property int hora: 12
+    property int minuto: 0
+    property real gmt: -3
+    property string lugar: "Buenos Aires, Argentina"
+    property real lat: -34.6037
+    property real lon: -58.3816
+    property real alt: 25
+    property string hsys: "T"
 
-    // r: radio visual · d: distancia visual · per: período orbital (años) · inc: inclinación de la órbita
-    readonly property var cuerpos: [
-        { n: "Sol", r: 60, d: 0, per: 1, inc: 0, col: "#ffcc33", tex: "sol.jpg",
-          dato: [["Tipo", "Estrella enana amarilla (G2V)"], ["Diámetro", "1.392.700 km"], ["Edad", "Unos 4.600 millones de años"], ["Masa", "El 99,8 % de todo el sistema solar"]],
-          curio: "Su luz tarda unos 8 minutos y 20 segundos en llegar a la Tierra." },
-        { n: "Mercurio", r: 6, d: 110, per: 0.241, inc: 0, col: "#a8a39d", tex: "mercurio.jpg",
-          dato: [["Diámetro", "4.879 km"], ["Distancia al Sol", "57,9 millones de km"], ["Rotación", "59 días terrestres"], ["Año", "88 días"], ["Lunas", "0"]],
-          curio: "Es el planeta más chico y el más cercano al Sol, pero no el más caliente." },
-        { n: "Venus", r: 10, d: 150, per: 0.615, inc: 0, col: "#e8c27a", tex: "venus.jpg",
-          dato: [["Diámetro", "12.104 km"], ["Distancia al Sol", "108,2 millones de km"], ["Rotación", "243 días (al revés)"], ["Año", "225 días"], ["Lunas", "0"]],
-          curio: "Es el más caliente por su atmósfera densa, y su día dura más que su año." },
-        { n: "Tierra", r: 11, d: 200, per: 1, inc: 0, col: "#3b7ddd", tex: "tierra.jpg",
-          dato: [["Diámetro", "12.742 km"], ["Distancia al Sol", "149,6 millones de km"], ["Rotación", "24 horas"], ["Año", "365,25 días"], ["Lunas", "1 (la Luna)"]],
-          curio: "El único lugar conocido con vida. El 71 % de su superficie es agua." },
-        { n: "Marte", r: 8, d: 250, per: 1.881, inc: 0, col: "#c1440e", tex: "marte.jpg",
-          dato: [["Diámetro", "6.779 km"], ["Distancia al Sol", "227,9 millones de km"], ["Rotación", "24 h 37 min"], ["Año", "687 días"], ["Lunas", "2 (Fobos y Deimos)"]],
-          curio: "Tiene el Monte Olimpo, el volcán más grande del sistema solar." },
-        { n: "Júpiter", r: 30, d: 360, per: 11.86, inc: 0, col: "#d2a679", tex: "jupiter.jpg",
-          dato: [["Diámetro", "139.820 km"], ["Distancia al Sol", "778,5 millones de km"], ["Rotación", "9 h 56 min"], ["Año", "11,9 años"], ["Lunas", "Más de 90"]],
-          curio: "La Gran Mancha Roja es una tormenta más grande que la Tierra." },
-        { n: "Saturno", r: 25, d: 470, per: 29.46, inc: 0, col: "#e3cf96", tex: "saturno.jpg",
-          dato: [["Diámetro", "116.460 km"], ["Distancia al Sol", "1.434 millones de km"], ["Rotación", "10 h 33 min"], ["Año", "29,5 años"], ["Lunas", "Más de 140"]],
-          curio: "Es tan poco denso que, en una pileta gigante, flotaría." },
-        { n: "Urano", r: 17, d: 560, per: 84.01, inc: 0, col: "#9fe3e8", tex: "urano.jpg",
-          dato: [["Diámetro", "50.724 km"], ["Distancia al Sol", "2.871 millones de km"], ["Rotación", "17 h 14 min"], ["Año", "84 años"], ["Lunas", "Más de 25"]],
-          curio: "Gira acostado: su eje está inclinado casi 98 grados." },
-        { n: "Neptuno", r: 16, d: 640, per: 164.8, inc: 0, col: "#3f5fe0", tex: "neptuno.jpg",
-          dato: [["Diámetro", "49.244 km"], ["Distancia al Sol", "4.495 millones de km"], ["Rotación", "16 h 6 min"], ["Año", "165 años"], ["Lunas", "Más de 14"]],
-          curio: "Tiene los vientos más rápidos del sistema solar: más de 2.000 km/h." },
-        { n: "Plutón", r: 5, d: 730, per: 248, inc: 17, col: "#d9bfa0", tex: "pluton.jpg",
-          dato: [["Tipo", "Planeta enano (desde 2006)"], ["Diámetro", "2.377 km"], ["Distancia al Sol", "5.906 millones de km (media)"], ["Rotación", "6,4 días (al revés)"], ["Año", "248 años"], ["Lunas", "5 (la mayor es Caronte)"]],
-          curio: "Su órbita está inclinada 17° y es tan alargada que a veces queda más cerca del Sol que Neptuno. En 2015 la sonda New Horizons fotografió su gran «corazón» de hielo." }
+    // ---------- Resultados ----------
+    property real lst: 0          // tiempo sidéreo local (grados) = RAMC
+    property real eps: 23.4393    // oblicuidad de la eclíptica
+    property var cusps: []        // 12 cúspides (longitud eclíptica)
+    property real asc: 0
+    property real mc: 0
+    property var calc: []         // cuerpos calculados
+    property var etiquetas: []
+    property bool listo: false
+    property string error: ""
+
+    // ---------- Cámara (el observador está en el origen) ----------
+    readonly property real radio: 900
+    property real camYaw: 90      // azimut hacia donde mirás (0 = Norte, 90 = Este)
+    property real camPitch: 10    // altura de la mirada
+    property real tYaw: 90
+    property real tPitch: 10
+    property bool apuntando: false
+    property real fov: 90
+    property int camTick: 0
+
+    readonly property var signos: ["Aries", "Tauro", "Géminis", "Cáncer", "Leo", "Virgo",
+                                   "Libra", "Escorpio", "Sagitario", "Capricornio", "Acuario", "Piscis"]
+    readonly property var glifosSigno: ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"]
+    // Fuego, Tierra, Aire, Agua
+    readonly property var colElem: ["#e2553b", "#6aa84f", "#e6c84a", "#4a86e8"]
+
+    // id: número de cuerpo en Swiss Ephemeris (-1 = Nodo Sur, calculado)
+    readonly property var defCuerpos: [
+        { n: "Sol", g: "☉", id: 0, col: "#ffd23f", t: 1.7 },
+        { n: "Luna", g: "☽", id: 1, col: "#eef0ff", t: 1.5 },
+        { n: "Mercurio", g: "☿", id: 2, col: "#c9c9c9", t: 1 },
+        { n: "Venus", g: "♀", id: 3, col: "#7fe0a8", t: 1.1 },
+        { n: "Marte", g: "♂", id: 4, col: "#ff5a3c", t: 1 },
+        { n: "Júpiter", g: "♃", id: 5, col: "#ffb26b", t: 1.3 },
+        { n: "Saturno", g: "♄", id: 6, col: "#d9c27a", t: 1.2 },
+        { n: "Urano", g: "♅", id: 7, col: "#7fe7f2", t: 1 },
+        { n: "Neptuno", g: "♆", id: 8, col: "#6f8cff", t: 1 },
+        { n: "Plutón", g: "♇", id: 9, col: "#c48bff", t: 0.9 },
+        { n: "Nodo Norte", g: "☊", id: 11, col: "#9fe8d0", t: 0.8 },
+        { n: "Nodo Sur", g: "☋", id: -1, col: "#7fb8a6", t: 0.8 },
+        { n: "Quirón", g: "⚷", id: 15, col: "#ff9fd0", t: 0.8 },
+        { n: "Lilith", g: "⚸", id: 12, col: "#b07ad6", t: 0.8 }
+    ]
+    readonly property var sistemas: [
+        ["T", "Topocéntrico"], ["P", "Placidus"], ["K", "Koch"], ["C", "Campanus"],
+        ["R", "Regiomontano"], ["E", "Casas iguales"], ["W", "Signos enteros"]
     ]
 
-    function posDe(i) {
-        if (i <= 0) return Qt.vector3d(0, 0, 0)
-        let o = planetas.objectAt(i - 1)
-        return o ? o.planeta.scenePosition : Qt.vector3d(0, 0, 0)
+    // ---------- Utilidades ----------
+    function norm(g) { g = g % 360; return g < 0 ? g + 360 : g }
+    function tx(g) { return g + "︎" }     // fuerza glifo de texto (no emoji)
+
+    function fmt(g) {
+        g = norm(g)
+        let s = Math.floor(g / 30)
+        let resto = g - s * 30
+        let d = Math.floor(resto)
+        let m = Math.round((resto - d) * 60)
+        if (m === 60) { m = 0; d++ }
+        if (d === 30) { d = 0; s = (s + 1) % 12 }
+        return { s: s, txt: d + "°" + (m < 10 ? "0" : "") + m + "' " + tx(glifosSigno[s]) + " " + signos[s] }
     }
 
-    function distBase() {
-        if (sel < 0) return 1450 * (height > width ? 1.5 : 1)
-        let c = cuerpos[sel]
-        let d = c.r * (sel === 0 ? 4.5 : 5.5) + 20
-        if (c.n === "Saturno") d *= 1.4          // que entren los anillos
-        if (c.n === "Plutón") d += 15
-        return d
+    function casaDe(g) {
+        if (cusps.length !== 12) return 0
+        g = norm(g)
+        for (let i = 0; i < 12; i++) {
+            let a = cusps[i], b = cusps[(i + 1) % 12]
+            if (a <= b ? (g >= a && g < b) : (g >= a || g < b)) return i + 1
+        }
+        return 1
     }
 
-    function siguiente(paso) {
-        let n = cuerpos.length
-        sel = sel < 0 ? (paso > 0 ? 0 : n - 1) : (sel + paso + n) % n
+    // Eclíptica (longitud, latitud) → dirección en el cielo local.
+    // Ejes 3D: Este = +X, Arriba = +Y, Norte = −Z
+    function dirEcl(lam, bet) {
+        const r = Math.PI / 180
+        let l = lam * r, b = bet * r, e = eps * r, ph = lat * r
+        let d = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l))
+        let ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l))
+        let H = lst * r - ra
+        let x = -Math.sin(H) * Math.cos(d)                                                // cos(alt)·sin(az)
+        let y = Math.sin(d) * Math.cos(ph) - Math.cos(d) * Math.cos(H) * Math.sin(ph)     // cos(alt)·cos(az)
+        let z = Math.sin(d) * Math.sin(ph) + Math.cos(d) * Math.cos(H) * Math.cos(ph)     // sin(alt)
+        return Qt.vector3d(x, z, -y)
     }
 
-    function difAng(a) { return ((a % 360) + 540) % 360 - 180 }
+    function apuntarA(v) {
+        tYaw = Math.atan2(v.x, -v.z) * 180 / Math.PI
+        tPitch = Math.asin(Math.max(-1, Math.min(1, v.y))) * 180 / Math.PI
+        apuntando = true
+    }
+    function apuntarEcl(g) { apuntarA(dirEcl(g, 0)) }
 
-    function ponerModo(m) {
-        modo = m
-        zoom = 1
+    function ahora() {
+        let d = new Date()
+        dia = d.getDate(); mes = d.getMonth() + 1; anio = d.getFullYear()
+        hora = d.getHours(); minuto = d.getMinutes()
+        gmt = -d.getTimezoneOffset() / 60
+        cargarCampos()
     }
 
-    // Animación: órbitas + cámara
+    // ---------- Cálculo con Swiss Ephemeris ----------
+    function calcular() {
+        error = ""
+        if (Qt.platform.os === 'android') swe.setSwePath(unik.getPath(4) + "/ephe")
+
+        // Hora local → UT (así funciona también con GMT fraccionario, ej. 5.5)
+        let ms = Date.UTC(anio, mes - 1, dia, hora, minuto) - gmt * 3600000
+        let u = new Date(ms)
+        let ua = u.getUTCFullYear(), um = u.getUTCMonth() + 1, ud = u.getUTCDate()
+        let uh = u.getUTCHours(), umin = u.getUTCMinutes()
+
+        let jc
+        try {
+            jc = JSON.parse(swe.getHousesPos(ua, um, ud, uh, umin, 0, lat, lon, Math.round(alt), hsys))
+        } catch (e) { jc = {} }
+        if (!jc.ph) { error = "No se pudieron calcular las casas para esos datos."; return }
+
+        let c = []
+        for (let i = 1; i <= 12; i++) c.push(jc.ph["h" + i].gdec)
+        cusps = c
+        asc = jc.asc
+        mc = jc.mc
+
+        // Oblicuidad media y tiempo sidéreo local
+        let jd = ms / 86400000 + 2440587.5
+        let T = (jd - 2451545) / 36525
+        eps = 23.439291 - 0.0130042 * T
+        // El RAMC sale del MC de Swiss Ephemeris (así casas y cielo coinciden exacto)
+        let r = Math.PI / 180
+        lst = norm(Math.atan2(Math.sin(mc * r) * Math.cos(eps * r), Math.cos(mc * r)) / r)
+
+        let res = []
+        let nodoN = null
+        for (let i = 0; i < defCuerpos.length; i++) {
+            let dc = defCuerpos[i]
+            let jb = null
+            if (dc.id >= 0) {
+                try { jb = JSON.parse(swe.getBodiePosJson(dc.id, ua, um, ud, uh, umin, 0, lon, lat, alt)) } catch (e) { jb = null }
+                if (!jb || jb.gdec === undefined) continue
+                if (dc.id === 11) nodoN = jb
+            } else {
+                if (!nodoN) continue
+                jb = { gdec: norm(nodoN.gdec + 180), isRetro: nodoN.isRetro, lat: 0 }
+            }
+            res.push({ n: dc.n, g: dc.g, col: dc.col, t: dc.t,
+                       gdec: jb.gdec,
+                       blat: jb.lat !== undefined ? jb.lat : 0,   // si Runik devuelve latitud eclíptica, se usa
+                       retro: jb.isRetro === true,
+                       casa: casaDe(jb.gdec) })
+        }
+        calc = res
+        armarEtiquetas()
+        listo = true
+
+        // Arrancar mirando al Ascendente (horizonte Este)
+        apuntarEcl(asc)
+    }
+
+    function armarEtiquetas() {
+        let L = []
+        function add(tipo, v, txt, sub, col, k, foco) {
+            L.push({ tipo: tipo, x: v.x * radio * 0.96, y: v.y * radio * 0.96, z: v.z * radio * 0.96,
+                     txt: txt, sub: sub, col: col, k: k, fx: v.x, fy: v.y, fz: v.z })
+        }
+        // Signos (en el centro de cada signo)
+        for (let s = 0; s < 12; s++)
+            add("signo", dirEcl(s * 30 + 15, 0), tx(glifosSigno[s]) + " " + signos[s], "", colElem[s % 4], 0)
+        // Ángulos
+        let ang = [["ASC", asc, "#ff6b6b", "Ascendente"], ["DSC", asc + 180, "#ffa94d", "Descendente"],
+                   ["MC", mc, "#ffd43b", "Medio Cielo"], ["FC", mc + 180, "#74c0fc", "Fondo del Cielo"]]
+        for (let a of ang)
+            add("angulo", dirEcl(a[1], 0), a[0] + " · " + a[3], fmt(a[1]).txt, a[2], 0)
+        // Cúspides de casas (las que coinciden con un ángulo ya están rotuladas)
+        for (let i = 0; i < 12; i++) {
+            let g = cusps[i]
+            let esAng = false
+            for (let a of ang) if (Math.abs(((g - a[1]) % 360 + 540) % 360 - 180) < 0.05) esAng = true
+            add("casa", dirEcl(g, 0), "Casa " + (i + 1) + (esAng ? " (ángulo)" : ""), fmt(g).txt, "#dfe6ff", i)
+        }
+        // Cuerpos
+        for (let i = 0; i < calc.length; i++) {
+            let cb = calc[i]
+            add("cuerpo", dirEcl(cb.gdec, cb.blat), tx(cb.g) + " " + cb.n + (cb.retro ? " ℞" : ""),
+                fmt(cb.gdec).txt + " · Casa " + cb.casa, cb.col, i)
+        }
+        // Puntos cardinales
+        add("card", Qt.vector3d(0, 0.01, -1), "N", "", "#ffffff", 0)
+        add("card", Qt.vector3d(1, 0.01, 0), "E", "", "#ffffff", 0)
+        add("card", Qt.vector3d(0, 0.01, 1), "S", "", "#ffffff", 0)
+        add("card", Qt.vector3d(-1, 0.01, 0), "O", "", "#ffffff", 0)
+        etiquetas = L
+    }
+
+    // Altura del Sol (para el color del cielo)
+    property real altSol: {
+        for (let i = 0; i < calc.length; i++)
+            if (calc[i].n === "Sol") return Math.asin(dirEcl(calc[i].gdec, 0).y) * 180 / Math.PI
+        return -30
+    }
+    property color colorCielo: altSol > 0 ? "#22507f" : altSol > -6 ? "#173055" : altSol > -12 ? "#0c1830" : "#04060f"
+
+    Component.onCompleted: { ahora(); calcular() }
+
+    // ---------- Animación de la cámara ----------
     Timer {
         interval: 16
         running: true
         repeat: true
         onTriggered: {
-            if (!app.pausa) app.t += 0.016 * app.velocidad
-
-            let objetivo = app.posDe(app.sel)
-            app.mirando = app.mirando.plus(objetivo.minus(app.mirando).times(0.12))
-
-            // Ángulo "del lado iluminado": desde el planeta mirando hacia el Sol
-            let yawSol = app.sel > 0 ? Math.atan2(-objetivo.x, -objetivo.z) * 180 / Math.PI : 17
-            let tDist = app.distBase() * app.zoom
-
-            if (app.modo === "manual") {
-                app.camDist += (tDist - app.camDist) * 0.15
-            } else {
-                let tYaw, tPitch
-                if (app.modo === "seguir") {
-                    tYaw = app.sel < 0 ? app.t * 3 : yawSol
-                    tPitch = app.sel < 0 ? 32 : 19
-                } else if (app.modo === "arriba") {
-                    tYaw = app.camYaw
-                    tPitch = 85
-                    tDist *= 1.3
-                } else {   // costado
-                    tYaw = app.sel < 0 ? app.camYaw : yawSol
-                    tPitch = 4
-                    tDist *= 1.2
-                }
-                app.camYaw += app.difAng(tYaw - app.camYaw) * 0.06
-                app.camPitch += (tPitch - app.camPitch) * 0.06
-                app.camDist += (tDist - app.camDist) * 0.06
+            if (app.apuntando) {
+                let dy = ((app.tYaw - app.camYaw) % 360 + 540) % 360 - 180
+                app.camYaw += dy * 0.12
+                app.camPitch += (app.tPitch - app.camPitch) * 0.12
+                if (Math.abs(dy) < 0.05 && Math.abs(app.tPitch - app.camPitch) < 0.05) app.apuntando = false
             }
-
-            let ry = app.camYaw * Math.PI / 180
-            let rp = app.camPitch * Math.PI / 180
-            let off = Qt.vector3d(Math.cos(rp) * Math.sin(ry), Math.sin(rp), Math.cos(rp) * Math.cos(ry)).times(app.camDist)
-            camara.position = app.mirando.plus(off)
-            camara.lookAt(app.mirando)
+            app.camTick++
         }
     }
 
-    // Recorrido automático: cambia de cuerpo cada 12 s
-    Timer {
-        interval: 12000
-        repeat: true
-        running: app.recorrido
-        onTriggered: app.siguiente(1)
-    }
-
+    // ========== Escena 3D ==========
     View3D {
         id: vista
         anchors.fill: parent
         environment: SceneEnvironment {
-            clearColor: "black"
             backgroundMode: SceneEnvironment.Color
+            clearColor: app.colorCielo
             antialiasingMode: SceneEnvironment.MSAA
             antialiasingQuality: SceneEnvironment.Medium
         }
 
         PerspectiveCamera {
             id: camara
-            position: Qt.vector3d(0, 750, 1200)
-            clipNear: 1
-            clipFar: 30000
-            fieldOfView: 50
-        }
-
-        // Cielo de estrellas: esfera gigante vista desde adentro
-        Model {
-            source: "#Sphere"
-            scale: Qt.vector3d(200, 200, 200)
-            position: camara.position
-            materials: PrincipledMaterial {
-                baseColorMap: Texture { source: "texturas/estrellas.jpg" }
-                lighting: PrincipledMaterial.NoLighting
-                cullMode: Material.FrontFaceCulling
-            }
-        }
-
-        // La luz sale del Sol
-        PointLight {
             position: Qt.vector3d(0, 0, 0)
-            brightness: 3
-            constantFade: 1
-            linearFade: 0
-            quadraticFade: 0
-            ambientColor: Qt.rgba(0.07, 0.07, 0.09, 1)
+            eulerRotation: Qt.vector3d(app.camPitch, -app.camYaw, 0)
+            fieldOfView: app.fov
+            fieldOfViewOrientation: PerspectiveCamera.Horizontal
+            clipNear: 1
+            clipFar: 5000
         }
 
-        // Sol
+        // Suelo plano semitransparente (deja ver lo que está bajo el horizonte)
         Model {
-            property int idx: 0
-            source: "#Sphere"
-            pickable: true
-            scale: Qt.vector3d(1.2, 1.2, 1.2)
-            eulerRotation.y: app.t * 5
+            source: "#Cylinder"
+            y: -3
+            scale: Qt.vector3d(22, 0.002, 22)
             materials: PrincipledMaterial {
-                baseColorMap: Texture { source: "texturas/sol.jpg" }
-                lighting: PrincipledMaterial.NoLighting
-            }
-        }
-        // Halo del Sol
-        Model {
-            source: "#Sphere"
-            scale: Qt.vector3d(1.42, 1.42, 1.42)
-            materials: PrincipledMaterial {
-                baseColor: Qt.rgba(1, 0.6, 0.1, 0.16)
-                lighting: PrincipledMaterial.NoLighting
+                baseColor: Qt.rgba(0.10, 0.20, 0.12, 0.55)
                 alphaMode: PrincipledMaterial.Blend
+                lighting: PrincipledMaterial.NoLighting
+                cullMode: Material.NoCulling
             }
         }
-
+        // Anillos guía en el suelo
         Repeater3D {
-            id: planetas
-            model: app.cuerpos.length - 1
-            delegate: Node {
-                id: plano
-                property var c: app.cuerpos[index + 1]
-                property alias planeta: p
-                eulerRotation.x: c.inc          // inclinación de la órbita
-
-                Node {
-                    id: orbita
-                    // Fase inicial distinta para cada cuerpo
-                    eulerRotation.y: (index * 47) + app.t * 18 / plano.c.per
-
-                    Node {
-                        id: p
-                        x: plano.c.d
-                        eulerRotation.x: -plano.c.inc   // el planeta queda derecho
-
-                        Model {
-                            property int idx: index + 1
-                            source: "#Sphere"
-                            pickable: true
-                            scale: Qt.vector3d(plano.c.r / 50, plano.c.r / 50, plano.c.r / 50)
-                            eulerRotation.z: plano.c.n === "Urano" ? 98 : 0
-                            eulerRotation.y: app.t * 40
-                            materials: PrincipledMaterial {
-                                baseColorMap: Texture { source: "texturas/" + plano.c.tex }
-                                roughness: 0.85
-                                metalness: 0
-                            }
-                        }
-
-                        // Anillos de Saturno
-                        Node {
-                            visible: plano.c.n === "Saturno"
-                            eulerRotation.z: 22
-                            Model {
-                                property int idx: index + 1
-                                pickable: parent.visible
-                                source: "#Rectangle"
-                                eulerRotation.x: -90
-                                scale: Qt.vector3d(plano.c.r * 4.7 / 100, plano.c.r * 4.7 / 100, 1)
-                                materials: PrincipledMaterial {
-                                    baseColorMap: Texture { source: "texturas/anillos.png" }
-                                    alphaMode: PrincipledMaterial.Blend
-                                    cullMode: Material.NoCulling
-                                    roughness: 1
-                                }
-                            }
-                        }
-
-                        // La Luna
-                        Node {
-                            visible: plano.c.n === "Tierra"
-                            eulerRotation.y: app.t * 120
-                            Model {
-                                x: 22
-                                source: "#Sphere"
-                                scale: Qt.vector3d(0.06, 0.06, 0.06)
-                                materials: PrincipledMaterial {
-                                    baseColorMap: Texture { source: "texturas/luna.jpg" }
-                                    roughness: 1
-                                }
-                            }
-                        }
-                    }
+            model: 3
+            delegate: Model {
+                source: "#Cylinder"
+                y: -2.5
+                property real rr: (index + 1) * 260
+                scale: Qt.vector3d(rr / 50, 0.001, rr / 50)
+                materials: PrincipledMaterial {
+                    baseColor: Qt.rgba(0.6, 0.8, 0.6, 0.06)
+                    alphaMode: PrincipledMaterial.Blend
+                    lighting: PrincipledMaterial.NoLighting
+                    cullMode: Material.NoCulling
                 }
             }
         }
 
-        // Gestos: tocar = visitar · arrastrar = girar · pellizcar/rueda = zoom
+        // Banda zodiacal: 120 tramos de 3° × 20° de ancho, coloreados por elemento
+        Repeater3D {
+            model: app.listo ? 120 : 0
+            delegate: Model {
+                property real lam: index * 3 + 1.5
+                property vector3d d: app.dirEcl(lam, 0)
+                property vector3d arriba: app.dirEcl(lam, 1).minus(app.dirEcl(lam, -1)).normalized()
+                source: "#Rectangle"
+                position: d.times(app.radio)
+                rotation: Quaternion.lookAt(position, Qt.vector3d(0, 0, 0), Qt.vector3d(0, 0, -1), arriba)
+                scale: Qt.vector3d(app.radio * 0.0545 / 100, app.radio * 0.349 / 100, 1)
+                materials: PrincipledMaterial {
+                    baseColor: {
+                        let c = Qt.color(app.colElem[Math.floor(lam / 30) % 4])
+                        return Qt.rgba(c.r, c.g, c.b, Math.floor(lam / 30) % 2 === 0 ? 0.30 : 0.22)
+                    }
+                    alphaMode: PrincipledMaterial.Blend
+                    lighting: PrincipledMaterial.NoLighting
+                    cullMode: Material.NoCulling
+                }
+            }
+        }
+
+        // Líneas: límites de signos (k = 0..11), cúspides (12..23) y ángulos (24..27)
+        Repeater3D {
+            model: app.listo ? 28 : 0
+            delegate: Model {
+                property int tipo: index < 12 ? 0 : index < 24 ? 1 : 2
+                property real lam: tipo === 0 ? index * 30
+                                 : tipo === 1 ? (app.cusps.length === 12 ? app.cusps[index - 12] : 0)
+                                 : [app.asc, app.asc + 180, app.mc, app.mc + 180][index - 24]
+                property vector3d d: app.dirEcl(lam, 0)
+                property vector3d arriba: app.dirEcl(lam, 1).minus(app.dirEcl(lam, -1)).normalized()
+                source: "#Rectangle"
+                position: d.times(app.radio * (tipo === 0 ? 0.999 : 0.995))
+                rotation: Quaternion.lookAt(position, Qt.vector3d(0, 0, 0), Qt.vector3d(0, 0, -1), arriba)
+                scale: Qt.vector3d(app.radio * (tipo === 2 ? 0.006 : tipo === 1 ? 0.003 : 0.0025) / 100,
+                                   app.radio * (tipo === 0 ? 0.349 : tipo === 1 ? 0.52 : 0.70) / 100, 1)
+                materials: PrincipledMaterial {
+                    baseColor: tipo === 0 ? Qt.rgba(1, 1, 1, 0.45)
+                             : tipo === 1 ? Qt.rgba(0.85, 0.9, 1, 0.75)
+                             : Qt.color(["#ff6b6b", "#ffa94d", "#ffd43b", "#74c0fc"][index - 24])
+                    alphaMode: PrincipledMaterial.Blend
+                    lighting: PrincipledMaterial.NoLighting
+                    cullMode: Material.NoCulling
+                }
+            }
+        }
+
+        // Cuerpos astrológicos
+        Repeater3D {
+            model: app.calc.length
+            delegate: Model {
+                property var cb: app.calc[index]
+                source: "#Sphere"
+                position: app.dirEcl(cb.gdec, cb.blat).times(app.radio * 0.96)
+                scale: Qt.vector3d(cb.t * 0.17, cb.t * 0.17, cb.t * 0.17)
+                materials: PrincipledMaterial {
+                    baseColor: cb.col
+                    lighting: PrincipledMaterial.NoLighting
+                }
+            }
+        }
+
+        // Gestos: arrastrar = mirar alrededor · pellizcar / rueda = zoom
         PinchArea {
             anchors.fill: parent
-            property real zoomInicial: 1
-            onPinchStarted: zoomInicial = app.zoom
-            onPinchUpdated: (pinch) => {
-                app.zoom = Math.max(0.25, Math.min(4, zoomInicial / pinch.scale))
-            }
-
+            property real fovInicial: 90
+            onPinchStarted: fovInicial = app.fov
+            onPinchUpdated: (p) => { app.fov = Math.max(20, Math.min(120, fovInicial / p.scale)) }
             MouseArea {
                 anchors.fill: parent
                 property real ux: 0
                 property real uy: 0
-                property real total: 0
-                onPressed: (m) => { ux = m.x; uy = m.y; total = 0 }
+                onPressed: (m) => { ux = m.x; uy = m.y; app.apuntando = false }
                 onPositionChanged: (m) => {
-                    let dx = m.x - ux
-                    let dy = m.y - uy
+                    let k = app.fov / vista.width
+                    app.camYaw -= (m.x - ux) * k
+                    app.camPitch = Math.max(-89, Math.min(89, app.camPitch + (m.y - uy) * k))
                     ux = m.x; uy = m.y
-                    total += Math.abs(dx) + Math.abs(dy)
-                    if (total < 12) return
-                    if (app.modo !== "manual") app.modo = "manual"
-                    app.camYaw -= dx * 0.3
-                    app.camPitch = Math.max(-85, Math.min(85, app.camPitch + dy * 0.3))
                 }
-                onClicked: (m) => {
-                    if (total >= 12) return
-                    let r = vista.pick(m.x, m.y)
-                    if (r.objectHit && r.objectHit.idx !== undefined) {
-                        app.recorrido = false
-                        app.sel = r.objectHit.idx
+                onWheel: (w) => { app.fov = Math.max(20, Math.min(120, app.fov * (w.angleDelta.y > 0 ? 0.9 : 1.1))) }
+            }
+        }
+    }
+
+    // ========== Etiquetas (2D sobre la escena) ==========
+    Item {
+        anchors.fill: parent
+        Repeater {
+            model: app.etiquetas
+            delegate: Item {
+                id: et
+                property var e: modelData
+                property vector3d p: { app.camTick; return vista.mapFrom3DScene(Qt.vector3d(e.x, e.y, e.z)) }
+                // Escalonado para que no se pisen cuerpos cercanos
+                property real sep: e.tipo === "cuerpo" ? app.fs * (1.4 + (e.k % 3) * 2.3)
+                                 : e.tipo === "angulo" ? app.fs * 4.2
+                                 : e.tipo === "casa" ? -app.fs * (2.6 + (e.k % 2) * 1.2) : 0
+                visible: app.listo && p.z > 0 && p.x > -app.width * 0.2 && p.x < app.width * 1.2
+                         && p.y > -app.height * 0.2 && p.y < app.height * 1.2
+                x: p.x
+                y: p.y
+                z: e.tipo === "angulo" ? 3 : e.tipo === "cuerpo" ? 2 : 1
+
+                Rectangle {     // línea guía
+                    visible: et.sep !== 0
+                    width: Math.max(1, app.fs * 0.08)
+                    height: Math.abs(et.sep)
+                    x: -width / 2
+                    y: et.sep > 0 ? -height : 0
+                    color: et.e.col
+                    opacity: 0.7
+                }
+                Rectangle {
+                    id: caja
+                    visible: et.e.tipo !== "signo" && et.e.tipo !== "card"
+                    property real w: Math.max(t1.implicitWidth, t2.implicitWidth) + app.fs * 0.9
+                    width: w
+                    height: t1.implicitHeight + (t2.text ? t2.implicitHeight : 0) + app.fs * 0.5
+                    x: -width / 2
+                    y: et.sep > 0 ? -et.sep - height : -et.sep
+                    radius: app.fs * 0.35
+                    color: "#d0101626"
+                    border.color: et.e.col
+                    border.width: et.e.tipo === "angulo" ? 2 : 1
+                    Column {
+                        anchors.centerIn: parent
+                        Text {
+                            id: t1
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: et.e.txt
+                            color: et.e.col
+                            font.pixelSize: app.fs * (et.e.tipo === "angulo" ? 0.95 : 0.8)
+                            font.bold: true
+                        }
+                        Text {
+                            id: t2
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: et.e.sub
+                            visible: text !== ""
+                            color: "white"
+                            font.pixelSize: app.fs * 0.72
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: app.apuntarA(Qt.vector3d(et.e.fx, et.e.fy, et.e.fz))
                     }
                 }
-                onWheel: (w) => {
-                    app.zoom = Math.max(0.25, Math.min(4, app.zoom * (w.angleDelta.y > 0 ? 0.9 : 1.1)))
+                Text {       // signos y puntos cardinales: texto suelto
+                    visible: et.e.tipo === "signo" || et.e.tipo === "card"
+                    text: et.e.txt
+                    x: -width / 2
+                    y: -height / 2
+                    color: et.e.col
+                    font.pixelSize: app.fs * (et.e.tipo === "card" ? 1.4 : 1.0)
+                    font.bold: true
+                    style: Text.Outline
+                    styleColor: "#000"
+                    opacity: et.e.tipo === "signo" ? 0.9 : 1
                 }
             }
         }
     }
 
-    // Teclado (PC)
-    Item {
-        anchors.fill: parent
-        focus: true
-        Keys.onPressed: (ev) => {
-            if (ev.key === Qt.Key_Right) app.siguiente(1)
-            else if (ev.key === Qt.Key_Left) app.siguiente(-1)
-            else if (ev.key === Qt.Key_Space) app.pausa = !app.pausa
-            else if (ev.key === Qt.Key_Plus) app.zoom = Math.max(0.25, app.zoom * 0.9)
-            else if (ev.key === Qt.Key_Minus) app.zoom = Math.min(4, app.zoom * 1.1)
-            else if (ev.key === Qt.Key_Escape) { if (app.sel >= 0) app.sel = -1; else Qt.quit() }
-        }
+    // ========== Interfaz ==========
+    property bool verForm: false
+    property bool verLista: false
+    property var resultados: []
+    property string estadoBusqueda: ""
+
+    function cargarCampos() {
+        fDia.text = dia; fMes.text = mes; fAnio.text = anio
+        fHora.text = hora; fMin.text = minuto; fGmt.text = gmt
+        fLat.text = lat; fLon.text = lon; fAlt.text = alt
+        fLugar.text = lugar
     }
 
-    // ===== Interfaz 2D =====
-    // Respeta las barras del sistema (SafeArea, Qt 6.9+) y se reacomoda en vertical.
-    property bool retrato: height > width
-    property real fsB: retrato ? Math.max(fs, width * 0.04) : fs    // botones más grandes en vertical
-    property bool fichaAbierta: true
+    function aplicarCampos() {
+        let n = (t) => parseFloat(String(t).replace(",", "."))
+        let v = { d: parseInt(fDia.text), m: parseInt(fMes.text), a: parseInt(fAnio.text),
+                  h: parseInt(fHora.text), mi: parseInt(fMin.text), g: n(fGmt.text),
+                  la: n(fLat.text), lo: n(fLon.text), al: n(fAlt.text) }
+        if (isNaN(v.d) || isNaN(v.m) || isNaN(v.a) || isNaN(v.h) || isNaN(v.mi) || isNaN(v.g)
+            || isNaN(v.la) || isNaN(v.lo) || v.m < 1 || v.m > 12 || v.d < 1 || v.d > 31
+            || v.h < 0 || v.h > 23 || v.mi < 0 || v.mi > 59 || Math.abs(v.la) > 90 || Math.abs(v.lo) > 180) {
+            error = "Revisá los datos: hay algún campo vacío o fuera de rango."
+            return false
+        }
+        dia = v.d; mes = v.m; anio = v.a; hora = v.h; minuto = v.mi; gmt = v.g
+        lat = v.la; lon = v.lo; alt = isNaN(v.al) ? 0 : v.al
+        lugar = fLugar.text
+        return true
+    }
+
+    // Búsqueda de lugar: geocodificación gratuita de Open-Meteo (da lat, lon y altitud)
+    function buscarLugar() {
+        let q = fLugar.text.split(",")[0].trim()
+        if (q.length < 2) { estadoBusqueda = "Escribí al menos 2 letras."; return }
+        estadoBusqueda = "Buscando…"
+        resultados = []
+        let xhr = new XMLHttpRequest()
+        xhr.open("GET", "https://geocoding-api.open-meteo.com/v1/search?count=8&language=es&format=json&name=" + encodeURIComponent(q))
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status === 200) {
+                let j = {}
+                try { j = JSON.parse(xhr.responseText) } catch (e) {}
+                resultados = j.results || []
+                estadoBusqueda = resultados.length ? "Elegí un resultado:" : "Sin resultados. Probá con el nombre de la ciudad solo."
+            } else {
+                estadoBusqueda = "No se pudo buscar (¿hay internet?). Podés cargar latitud y longitud a mano."
+            }
+        }
+        xhr.send()
+    }
+
+    function elegirLugar(r) {
+        fLugar.text = r.name + (r.admin1 ? ", " + r.admin1 : "") + (r.country ? ", " + r.country : "")
+        fLat.text = r.latitude.toFixed(4)
+        fLon.text = r.longitude.toFixed(4)
+        fAlt.text = r.elevation !== undefined ? Math.round(r.elevation) : 0
+        estadoBusqueda = "Lugar elegido" + (r.timezone ? " · zona horaria: " + r.timezone + " (revisá el GMT)" : "")
+        resultados = []
+    }
 
     Item {
         id: ui
         anchors.fill: parent
-        property real mTop: SafeArea.margins.top + app.fs * 0.6
-        // En vertical deja lugar extra por si la barra de navegación no se informa
-        property real mBot: Math.max(SafeArea.margins.bottom, app.retrato ? app.height * 0.05 : 0) + app.fs * 0.6
-        property real mIzq: SafeArea.margins.left + app.fs
-        property real mDer: SafeArea.margins.right + app.fs
+        property real mTop: SafeArea.margins.top + app.fs * 0.5
+        property real mBot: Math.max(SafeArea.margins.bottom, app.retrato ? app.height * 0.05 : 0) + app.fs * 0.5
+        property real mIzq: SafeArea.margins.left + app.fs * 0.8
+        property real mDer: SafeArea.margins.right + app.fs * 0.8
 
-        // --- Título ---
+        // --- Encabezado ---
         Column {
-            id: titulo
+            id: cab
             x: ui.mIzq
             y: ui.mTop
-            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : ui.width * 0.38
+            width: ui.width - ui.mIzq - ui.mDer
+            spacing: app.fs * 0.2
             Text {
-                text: app.sel < 0 ? "Sistema Solar" : app.cuerpos[app.sel].n
+                width: parent.width
+                text: app.lugar
                 color: "white"
-                font.pixelSize: app.fs * 2
+                font.pixelSize: app.fs * 1.25
                 font.bold: true
+                elide: Text.ElideRight
                 style: Text.Outline
                 styleColor: "#000"
             }
             Text {
-                text: app.sel < 0 ? "Tocá un planeta para visitarlo" : "Visitando · " + (app.sel + 1) + " de " + app.cuerpos.length
-                color: "#aab4cc"
-                font.pixelSize: app.fs * 0.9
-            }
-            Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: "Tamaños y distancias no están a escala · Texturas: Solar System Scope (CC BY 4.0)"
-                color: "#556080"
-                font.pixelSize: app.fs * 0.55
+                text: (app.dia < 10 ? "0" : "") + app.dia + "/" + (app.mes < 10 ? "0" : "") + app.mes + "/" + app.anio
+                      + "  " + (app.hora < 10 ? "0" : "") + app.hora + ":" + (app.minuto < 10 ? "0" : "") + app.minuto
+                      + "  GMT " + (app.gmt >= 0 ? "+" : "") + app.gmt
+                      + "  ·  " + app.lat.toFixed(2) + "°, " + app.lon.toFixed(2) + "°, " + Math.round(app.alt) + " m"
+                      + "  ·  " + app.sistemas.find(s => s[0] === app.hsys)[1]
+                color: "#c8d2ee"
+                font.pixelSize: app.fs * 0.75
+                style: Text.Outline
+                styleColor: "#000"
             }
-        }
-
-        // --- Controles generales ---
-        Flow {
-            id: controles
-            x: app.retrato ? ui.mIzq : ui.width - ui.mDer - width
-            y: app.retrato ? titulo.y + titulo.height + app.fs * 0.5 : ui.mTop
-            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : ui.width * 0.55
-            layoutDirection: app.retrato ? Qt.LeftToRight : Qt.RightToLeft
-            spacing: app.fs * 0.5
-            Chip { fs: app.fsB; texto: "Salir"; onClick: Qt.quit() }
-            Chip { fs: app.fsB; texto: "General"; activo: app.sel < 0; onClick: { app.sel = -1; app.recorrido = false } }
-            Chip { fs: app.fsB; texto: "Recorrido"; activo: app.recorrido; onClick: { app.recorrido = !app.recorrido; if (app.recorrido && app.sel < 0) app.sel = 0 } }
-            Chip { fs: app.fsB; texto: "x" + app.velocidad; onClick: app.velocidad = app.velocidad >= 8 ? 0.5 : app.velocidad * 2 }
-            Chip { fs: app.fsB; texto: app.pausa ? "▶" : "⏸"; onClick: app.pausa = !app.pausa }
-        }
-
-        // --- Modos de vista (derecha) ---
-        Column {
-            anchors.right: parent.right
-            anchors.rightMargin: ui.mDer
-            y: app.retrato ? controles.y + controles.height + app.fs
-                           : Math.max(controles.y + controles.height + app.fs, (ui.height - height) / 2)
-            spacing: app.fs * 0.4
             Text {
-                text: "VISTA"
+                visible: app.listo
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "Mirando: azimut " + Math.round(app.norm(app.camYaw)) + "° · altura " + Math.round(app.camPitch) + "°"
+                      + (app.camPitch < 0 ? "  (bajo el horizonte)" : "")
                 color: "#8fa0c8"
-                font.pixelSize: app.fs * 0.7
-                font.bold: true
-                anchors.right: parent.right
-            }
-            Chip { fs: app.fsB; anchors.right: parent.right; texto: "🎥 Seguir"; activo: app.modo === "seguir"; onClick: app.ponerModo("seguir") }
-            Chip { fs: app.fsB; anchors.right: parent.right; texto: "✋ Manual"; activo: app.modo === "manual"; onClick: app.ponerModo("manual") }
-            Chip { fs: app.fsB; anchors.right: parent.right; texto: "⬇ Arriba"; activo: app.modo === "arriba"; onClick: app.ponerModo("arriba") }
-            Chip { fs: app.fsB; anchors.right: parent.right; texto: "➡ Costado"; activo: app.modo === "costado"; onClick: app.ponerModo("costado") }
-            Row {
-                anchors.right: parent.right
-                spacing: app.fs * 0.4
-                Chip { fs: app.fsB; texto: "－"; onClick: app.zoom = Math.min(4, app.zoom * 1.25) }
-                Chip { fs: app.fsB; texto: "＋"; onClick: app.zoom = Math.max(0.25, app.zoom * 0.8) }
+                font.pixelSize: app.fs * 0.65
             }
             Text {
-                text: "Arrastrá para girar\nPellizcá para zoom"
-                color: "#6f7ca0"
-                font.pixelSize: app.fs * 0.6
-                horizontalAlignment: Text.AlignRight
-                anchors.right: parent.right
+                visible: app.error !== ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: app.error
+                color: "#ff8080"
+                font.pixelSize: app.fs * 0.8
+            }
+            Flow {
+                width: parent.width
+                spacing: app.fs * 0.4
+                Chip { fs: app.fsB; texto: "✎ Datos"; activo: app.verForm; onClick: { app.verForm = !app.verForm; app.verLista = false; if (app.verForm) app.cargarCampos() } }
+                Chip { fs: app.fsB; texto: "☰ Lista"; activo: app.verLista; onClick: { app.verLista = !app.verLista; app.verForm = false } }
+                Chip { fs: app.fsB; texto: "－"; onClick: app.fov = Math.min(120, app.fov * 1.2) }
+                Chip { fs: app.fsB; texto: "＋"; onClick: app.fov = Math.max(20, app.fov / 1.2) }
+                Chip { fs: app.fsB; texto: "Salir"; onClick: Qt.quit() }
             }
         }
 
-        // --- Barra / grilla de cuerpos ---
+        // --- Accesos rápidos: ángulos y cuerpos ---
         Flickable {
             id: barra
             anchors.bottom: parent.bottom
             anchors.bottomMargin: ui.mBot
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(ui.width - ui.mIzq - ui.mDer, grilla.width)
-            height: grilla.height
-            contentWidth: grilla.width
+            x: ui.mIzq
+            width: ui.width - ui.mIzq - ui.mDer
+            height: filaRapida.height
+            contentWidth: filaRapida.width
             clip: true
-            Grid {
-                id: grilla
-                // En vertical: 4 columnas de botones grandes y parejos
-                columns: app.retrato ? 4 : app.cuerpos.length
-                spacing: app.fs * 0.4
-                property real anchoCelda: app.retrato ? (ui.width - ui.mIzq - ui.mDer - spacing * (columns - 1)) / columns : 0
+            visible: app.listo
+            Flow {
+                id: filaRapida
+                width: app.retrato ? barra.width : implicitWidth
+                flow: Flow.LeftToRight
+                spacing: app.fs * 0.35
                 Repeater {
-                    model: app.cuerpos.length
+                    model: [["ASC", 0, "#ff6b6b"], ["MC", 2, "#ffd43b"], ["DSC", 1, "#ffa94d"], ["FC", 3, "#74c0fc"]]
                     delegate: Chip {
                         fs: app.fsB
-                        ancho: grilla.anchoCelda
-                        texto: app.cuerpos[index].n
-                        punto: app.cuerpos[index].col
+                        texto: modelData[0]
                         conPunto: true
-                        activo: app.sel === index
-                        onClick: { app.recorrido = false; app.sel = index }
+                        punto: modelData[2]
+                        onClick: app.apuntarEcl([app.asc, app.asc + 180, app.mc, app.mc + 180][modelData[1]])
+                    }
+                }
+                Repeater {
+                    model: app.calc.length
+                    delegate: Chip {
+                        fs: app.fsB
+                        texto: app.tx(app.calc[index].g)
+                        conPunto: false
+                        onClick: app.apuntarA(app.dirEcl(app.calc[index].gdec, app.calc[index].blat))
                     }
                 }
             }
         }
 
-        // --- Ficha del cuerpo elegido ---
+        // --- Lista de posiciones ---
         Rectangle {
-            visible: app.sel >= 0
+            visible: app.verLista && app.listo
             x: ui.mIzq
-            y: app.retrato ? barra.y - height - app.fs * 0.6 : titulo.y + titulo.height + app.fs * 0.6
-            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : Math.min(ui.width * 0.38, app.fs * 20)
-            height: colFicha.height + app.fs * 1.6
-            radius: app.fs * 0.6
-            color: "#c0101626"
-            border.color: app.sel >= 0 ? app.cuerpos[app.sel].col : "white"
-            border.width: 2
-            MouseArea {
+            y: cab.y + cab.height + app.fs * 0.5
+            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : Math.min(ui.width * 0.45, app.fs * 24)
+            height: Math.min(colLista.height + app.fs, barra.y - y - app.fs * 0.5)
+            radius: app.fs * 0.5
+            color: "#e0101626"
+            border.color: "#33405f"
+            Flickable {
                 anchors.fill: parent
-                onClicked: app.fichaAbierta = !app.fichaAbierta
-            }
-            Column {
-                id: colFicha
-                x: app.fs * 0.8
-                y: app.fs * 0.8
-                width: parent.width - app.fs * 1.6
-                spacing: app.fs * 0.35
-                Text {
+                anchors.margins: app.fs * 0.5
+                contentHeight: colLista.height
+                clip: true
+                Column {
+                    id: colLista
                     width: parent.width
-                    text: app.fichaAbierta ? "Datos  ▾" : "Ver datos  ▸"
-                    color: "#8fa0c8"
-                    font.pixelSize: app.fs * 0.75
-                    font.bold: true
-                }
-                Repeater {
-                    model: app.sel >= 0 && app.fichaAbierta ? app.cuerpos[app.sel].dato : []
-                    delegate: Row {
-                        width: colFicha.width
-                        Text {
-                            width: parent.width * 0.42
-                            text: modelData[0]
-                            color: "#8fa0c8"
-                            font.pixelSize: app.fs * 0.85
-                            wrapMode: Text.WordWrap
-                        }
-                        Text {
-                            width: parent.width * 0.58
-                            text: modelData[1]
-                            color: "white"
-                            font.pixelSize: app.fs * 0.85
-                            font.bold: true
-                            wrapMode: Text.WordWrap
-                        }
+                    spacing: app.fs * 0.25
+                    Repeater {
+                        model: app.listo ? [["ASC", app.asc, "#ff6b6b"], ["MC", app.mc, "#ffd43b"],
+                                            ["DSC", app.asc + 180, "#ffa94d"], ["FC", app.mc + 180, "#74c0fc"]] : []
+                        delegate: Fila { fs: app.fs; c1: modelData[0]; c2: app.fmt(modelData[1]).txt; c3: ""; col: modelData[2] }
+                    }
+                    Rectangle { width: parent.width; height: 1; color: "#33405f" }
+                    Repeater {
+                        model: app.calc
+                        delegate: Fila { fs: app.fs; c1: app.tx(modelData.g) + " " + modelData.n + (modelData.retro ? " ℞" : ""); c2: app.fmt(modelData.gdec).txt; c3: "Casa " + modelData.casa; col: modelData.col }
+                    }
+                    Rectangle { width: parent.width; height: 1; color: "#33405f" }
+                    Repeater {
+                        model: app.cusps
+                        delegate: Fila { fs: app.fs; c1: "Casa " + (index + 1); c2: app.fmt(modelData).txt; c3: ""; col: "#dfe6ff" }
                     }
                 }
-                Rectangle { visible: app.fichaAbierta; width: parent.width; height: 1; color: "#33405f" }
-                Text {
-                    visible: app.fichaAbierta
+            }
+        }
+
+        // --- Formulario de datos ---
+        Rectangle {
+            visible: app.verForm
+            x: ui.mIzq
+            y: cab.y + cab.height + app.fs * 0.5
+            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : Math.min(ui.width * 0.5, app.fs * 26)
+            height: Math.min(colForm.height + app.fs * 1.2, ui.height - y - ui.mBot)
+            radius: app.fs * 0.5
+            color: "#f0101626"
+            border.color: "#3d4a72"
+            Flickable {
+                anchors.fill: parent
+                anchors.margins: app.fs * 0.6
+                contentHeight: colForm.height
+                clip: true
+                Column {
+                    id: colForm
                     width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: app.sel >= 0 ? app.cuerpos[app.sel].curio : ""
-                    color: "#ffe8a3"
-                    font.pixelSize: app.fs * 0.85
+                    spacing: app.fs * 0.5
+
+                    Etq { fs: app.fs; texto: "Fecha (día / mes / año)" }
+                    Row {
+                        spacing: app.fs * 0.4
+                        Campo { fs: app.fs; id: fDia; width: colForm.width * 0.22; numerico: true }
+                        Campo { fs: app.fs; id: fMes; width: colForm.width * 0.22; numerico: true }
+                        Campo { fs: app.fs; id: fAnio; width: colForm.width * 0.32; numerico: true }
+                    }
+                    Etq { fs: app.fs; texto: "Hora (hora / minutos) y GMT" }
+                    Row {
+                        spacing: app.fs * 0.4
+                        Campo { fs: app.fs; id: fHora; width: colForm.width * 0.22; numerico: true }
+                        Campo { fs: app.fs; id: fMin; width: colForm.width * 0.22; numerico: true }
+                        Campo { fs: app.fs; id: fGmt; width: colForm.width * 0.32; numerico: true; placeholder: "ej. -3" }
+                    }
+                    Chip { fs: app.fsB; texto: "🕒 Usar fecha y hora actuales"; onClick: app.ahora() }
+
+                    Etq { fs: app.fs; texto: "Lugar" }
+                    Row {
+                        spacing: app.fs * 0.4
+                        Campo { fs: app.fs; id: fLugar; width: colForm.width - btnBuscar.width - app.fs * 0.4; placeholder: "Ciudad"; onAccepted: app.buscarLugar() }
+                        Chip { id: btnBuscar; fs: app.fsB; texto: "Buscar"; onClick: app.buscarLugar() }
+                    }
+                    Text {
+                        visible: app.estadoBusqueda !== ""
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: app.estadoBusqueda
+                        color: "#aab4cc"
+                        font.pixelSize: app.fs * 0.72
+                    }
+                    Repeater {
+                        model: app.resultados
+                        delegate: Chip {
+                            fs: app.fsB
+                            ancho: colForm.width
+                            texto: modelData.name + (modelData.admin1 ? ", " + modelData.admin1 : "") + (modelData.country ? ", " + modelData.country : "")
+                            onClick: app.elegirLugar(modelData)
+                        }
+                    }
+                    Etq { fs: app.fs; texto: "Latitud / Longitud (grados decimales, Sur y Oeste negativos) / Altitud (m)" }
+                    Row {
+                        spacing: app.fs * 0.4
+                        Campo { fs: app.fs; id: fLat; width: colForm.width * 0.33; numerico: true }
+                        Campo { fs: app.fs; id: fLon; width: colForm.width * 0.33; numerico: true }
+                        Campo { fs: app.fs; id: fAlt; width: colForm.width * 0.25; numerico: true }
+                    }
+                    Etq { fs: app.fs; texto: "Sistema de casas" }
+                    Flow {
+                        width: parent.width
+                        spacing: app.fs * 0.35
+                        Repeater {
+                            model: app.sistemas
+                            delegate: Chip {
+                                fs: app.fsB * 0.9
+                                texto: modelData[1]
+                                activo: app.hsys === modelData[0]
+                                onClick: app.hsys = modelData[0]
+                            }
+                        }
+                    }
+                    Item { width: 1; height: app.fs * 0.3 }
+                    Chip {
+                        fs: app.fsB
+                        ancho: colForm.width
+                        activo: true
+                        texto: "✦ Ver el cielo"
+                        onClick: {
+                            if (app.aplicarCampos()) {
+                                app.calcular()
+                                if (app.error === "") app.verForm = false
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // Botón tipo "chip" (recibe todo por propiedades)
+    // ---------- Componentes ----------
     component Chip: Rectangle {
         id: ch
         property string texto: ""
@@ -527,8 +785,8 @@ Window {
         property real fs: 14
         property real ancho: 0
         signal click()
-        width: ancho > 0 ? ancho : filaChip.width + fs * 1.4
-        height: fs * 2.4
+        width: ancho > 0 ? ancho : filaChip.width + fs * 1.3
+        height: fs * 2.3
         radius: height / 2
         color: activo ? "#3355aa" : (maCh.pressed ? "#2a3350" : "#c0182036")
         border.color: activo ? "#7fa2ff" : "#33405f"
@@ -536,10 +794,10 @@ Window {
         Row {
             id: filaChip
             anchors.centerIn: parent
-            spacing: ch.fs * 0.4
+            spacing: ch.fs * 0.35
             Rectangle {
                 visible: ch.conPunto
-                width: ch.fs * 0.8; height: width; radius: width / 2
+                width: ch.fs * 0.7; height: width; radius: width / 2
                 color: ch.punto
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -549,6 +807,8 @@ Window {
                 font.pixelSize: ch.fs * 0.85
                 font.bold: ch.activo
                 anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                width: ch.ancho > 0 ? Math.min(implicitWidth, ch.ancho - ch.fs * 1.6) : implicitWidth
             }
         }
         MouseArea {
@@ -556,5 +816,46 @@ Window {
             anchors.fill: parent
             onClicked: ch.click()
         }
+    }
+
+    component Campo: TextField {
+        property real fs: 14
+        property bool numerico: false
+        property string placeholder: ""
+        placeholderText: placeholder
+        font.pixelSize: fs * 0.9
+        color: "white"
+        placeholderTextColor: "#6f7ca0"
+        inputMethodHints: numerico ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
+        leftPadding: fs * 0.5
+        rightPadding: fs * 0.5
+        background: Rectangle {
+            radius: fs * 0.3
+            color: "#1c2338"
+            border.color: parent.activeFocus ? "#7fa2ff" : "#33405f"
+        }
+    }
+
+    component Etq: Text {
+        property real fs: 14
+        property string texto: ""
+        text: texto
+        width: parent ? parent.width : 100
+        wrapMode: Text.WordWrap
+        color: "#8fa0c8"
+        font.pixelSize: fs * 0.72
+        font.bold: true
+    }
+
+    component Fila: Row {
+        property real fs: 14
+        property string c1: ""
+        property string c2: ""
+        property string c3: ""
+        property color col: "white"
+        width: parent ? parent.width : 100
+        Text { width: parent.width * 0.36; text: c1; color: col; font.pixelSize: fs * 0.78; font.bold: true; elide: Text.ElideRight }
+        Text { width: parent.width * 0.44; text: c2; color: "white"; font.pixelSize: fs * 0.78; elide: Text.ElideRight }
+        Text { width: parent.width * 0.2; text: c3; color: "#aab4cc"; font.pixelSize: fs * 0.78; horizontalAlignment: Text.AlignRight }
     }
 }
