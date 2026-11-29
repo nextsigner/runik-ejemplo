@@ -1,12 +1,12 @@
-# runik-ejemplo
+# Laberinto Runik
 
-App de ejemplo en QML para correr en [Runik](https://github.com/nextsigner/runik).
+Juego sencillo de laberinto en QML para correr en [Runik](https://github.com/nextsigner/runik).
 
-## Qué hace
-- Muestra un saludo, la fecha y la hora en vivo, y la plataforma.
-- Tiene un contador táctil que se guarda entre ejecuciones (mantené apretado para ponerlo en cero).
-- Lista la posición actual de los planetas (Sol a Plutón) en Buenos Aires con el motor Swiss Ephemeris que trae Runik (`import swe 1.0`), y marca los retrógrados con ℞.
+## Cómo se juega
+- Movete con el **joystick** en pantalla (o con las flechas del teclado en la PC).
+- Comé todos los puntos para pasar de nivel.
+- Evitá a los tres enemigos. Las **pastillas grandes** los asustan por un rato: en ese momento te los podés comer (200 puntos).
+- Tenés 3 vidas. Cada nivel es un poco más rápido.
 
-## Cómo correrla
-1. Subí `main.qml` a la raíz de la rama `main` de un repo público, por ejemplo `nextsigner/runik-ejemplo`.
-2. En Runik, ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
+## Cómo correrlo
+En Runik ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
