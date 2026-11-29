@@ -333,154 +333,188 @@ Window {
         }
     }
 
-    // --- Título ---
-    Column {
-        x: app.fs
-        y: app.fs * 0.8
-        Text {
-            text: app.sel < 0 ? "Sistema Solar" : app.cuerpos[app.sel].n
-            color: "white"
-            font.pixelSize: app.fs * 2
-            font.bold: true
-            style: Text.Outline
-            styleColor: "#000"
-        }
-        Text {
-            text: app.sel < 0 ? "Tocá un planeta para visitarlo" : "Visitando · " + (app.sel + 1) + " de " + app.cuerpos.length
-            color: "#aab4cc"
-            font.pixelSize: app.fs * 0.9
-        }
-    }
+    // ===== Interfaz 2D =====
+    // Respeta las barras del sistema (SafeArea, Qt 6.9+) y se reacomoda en vertical.
+    property bool retrato: height > width
+    property real fsB: retrato ? Math.max(fs, width * 0.04) : fs    // botones más grandes en vertical
+    property bool fichaAbierta: true
 
-    // --- Controles arriba a la derecha ---
-    Flow {
-        anchors.right: parent.right
-        anchors.rightMargin: app.fs
-        y: app.fs * 0.8
-        width: app.width * 0.6
-        layoutDirection: Qt.RightToLeft
-        spacing: app.fs * 0.5
-        Chip { fs: app.fs; texto: "Salir"; onClick: Qt.quit() }
-        Chip { fs: app.fs; texto: "Vista general"; activo: app.sel < 0; onClick: { app.sel = -1; app.recorrido = false } }
-        Chip { fs: app.fs; texto: "Recorrido"; activo: app.recorrido; onClick: { app.recorrido = !app.recorrido; if (app.recorrido && app.sel < 0) app.sel = 0 } }
-        Chip { fs: app.fs; texto: "Velocidad x" + app.velocidad; onClick: app.velocidad = app.velocidad >= 8 ? 0.5 : app.velocidad * 2 }
-        Chip { fs: app.fs; texto: app.pausa ? "▶ Seguir" : "⏸ Pausa"; onClick: app.pausa = !app.pausa }
-    }
+    Item {
+        id: ui
+        anchors.fill: parent
+        property real mTop: SafeArea.margins.top + app.fs * 0.6
+        // En vertical deja lugar extra por si la barra de navegación no se informa
+        property real mBot: Math.max(SafeArea.margins.bottom, app.retrato ? app.height * 0.05 : 0) + app.fs * 0.6
+        property real mIzq: SafeArea.margins.left + app.fs
+        property real mDer: SafeArea.margins.right + app.fs
 
-    // --- Modos de vista (derecha) ---
-    Column {
-        anchors.right: parent.right
-        anchors.rightMargin: app.fs
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: app.fs * 0.4
-        Text {
-            text: "VISTA"
-            color: "#8fa0c8"
-            font.pixelSize: app.fs * 0.7
-            font.bold: true
-            anchors.right: parent.right
-        }
-        Chip { fs: app.fs; anchors.right: parent.right; texto: "🎥 Seguir"; activo: app.modo === "seguir"; onClick: app.ponerModo("seguir") }
-        Chip { fs: app.fs; anchors.right: parent.right; texto: "✋ Manual"; activo: app.modo === "manual"; onClick: app.ponerModo("manual") }
-        Chip { fs: app.fs; anchors.right: parent.right; texto: "⬇ Desde arriba"; activo: app.modo === "arriba"; onClick: app.ponerModo("arriba") }
-        Chip { fs: app.fs; anchors.right: parent.right; texto: "➡ De costado"; activo: app.modo === "costado"; onClick: app.ponerModo("costado") }
-        Row {
-            anchors.right: parent.right
-            spacing: app.fs * 0.4
-            Chip { fs: app.fs; texto: "－"; onClick: app.zoom = Math.min(4, app.zoom * 1.25) }
-            Chip { fs: app.fs; texto: "＋"; onClick: app.zoom = Math.max(0.25, app.zoom * 0.8) }
-        }
-        Text {
-            text: "Arrastrá para girar\nPellizcá para zoom"
-            color: "#6f7ca0"
-            font.pixelSize: app.fs * 0.6
-            horizontalAlignment: Text.AlignRight
-            anchors.right: parent.right
-        }
-    }
-
-    // --- Ficha del cuerpo elegido ---
-    Rectangle {
-        visible: app.sel >= 0
-        x: app.fs
-        y: app.fs * 4.5
-        width: Math.min(app.width * 0.38, app.fs * 20)
-        height: colFicha.height + app.fs * 1.6
-        radius: app.fs * 0.6
-        color: "#c0101626"
-        border.color: app.sel >= 0 ? app.cuerpos[app.sel].col : "white"
-        border.width: 2
+        // --- Título ---
         Column {
-            id: colFicha
-            x: app.fs * 0.8
-            y: app.fs * 0.8
-            width: parent.width - app.fs * 1.6
-            spacing: app.fs * 0.35
-            Repeater {
-                model: app.sel >= 0 ? app.cuerpos[app.sel].dato : []
-                delegate: Row {
-                    width: colFicha.width
-                    Text {
-                        width: parent.width * 0.42
-                        text: modelData[0]
-                        color: "#8fa0c8"
-                        font.pixelSize: app.fs * 0.85
-                        wrapMode: Text.WordWrap
-                    }
-                    Text {
-                        width: parent.width * 0.58
-                        text: modelData[1]
-                        color: "white"
-                        font.pixelSize: app.fs * 0.85
-                        font.bold: true
-                        wrapMode: Text.WordWrap
-                    }
-                }
+            id: titulo
+            x: ui.mIzq
+            y: ui.mTop
+            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : ui.width * 0.38
+            Text {
+                text: app.sel < 0 ? "Sistema Solar" : app.cuerpos[app.sel].n
+                color: "white"
+                font.pixelSize: app.fs * 2
+                font.bold: true
+                style: Text.Outline
+                styleColor: "#000"
             }
-            Rectangle { width: parent.width; height: 1; color: "#33405f" }
+            Text {
+                text: app.sel < 0 ? "Tocá un planeta para visitarlo" : "Visitando · " + (app.sel + 1) + " de " + app.cuerpos.length
+                color: "#aab4cc"
+                font.pixelSize: app.fs * 0.9
+            }
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: app.sel >= 0 ? app.cuerpos[app.sel].curio : ""
-                color: "#ffe8a3"
-                font.pixelSize: app.fs * 0.85
+                text: "Tamaños y distancias no están a escala · Texturas: Solar System Scope (CC BY 4.0)"
+                color: "#556080"
+                font.pixelSize: app.fs * 0.55
             }
         }
-    }
 
-    // --- Barra de cuerpos ---
-    Flickable {
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: app.fs * 0.8
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - app.fs * 2, filaPlanetas.width)
-        height: filaPlanetas.height
-        contentWidth: filaPlanetas.width
-        clip: true
-        Row {
-            id: filaPlanetas
+        // --- Controles generales ---
+        Flow {
+            id: controles
+            x: app.retrato ? ui.mIzq : ui.width - ui.mDer - width
+            y: app.retrato ? titulo.y + titulo.height + app.fs * 0.5 : ui.mTop
+            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : ui.width * 0.55
+            layoutDirection: app.retrato ? Qt.LeftToRight : Qt.RightToLeft
+            spacing: app.fs * 0.5
+            Chip { fs: app.fsB; texto: "Salir"; onClick: Qt.quit() }
+            Chip { fs: app.fsB; texto: "General"; activo: app.sel < 0; onClick: { app.sel = -1; app.recorrido = false } }
+            Chip { fs: app.fsB; texto: "Recorrido"; activo: app.recorrido; onClick: { app.recorrido = !app.recorrido; if (app.recorrido && app.sel < 0) app.sel = 0 } }
+            Chip { fs: app.fsB; texto: "x" + app.velocidad; onClick: app.velocidad = app.velocidad >= 8 ? 0.5 : app.velocidad * 2 }
+            Chip { fs: app.fsB; texto: app.pausa ? "▶" : "⏸"; onClick: app.pausa = !app.pausa }
+        }
+
+        // --- Modos de vista (derecha) ---
+        Column {
+            anchors.right: parent.right
+            anchors.rightMargin: ui.mDer
+            y: app.retrato ? controles.y + controles.height + app.fs
+                           : Math.max(controles.y + controles.height + app.fs, (ui.height - height) / 2)
             spacing: app.fs * 0.4
-            Repeater {
-                model: app.cuerpos.length
-                delegate: Chip {
-                    fs: app.fs
-                    texto: app.cuerpos[index].n
-                    punto: app.cuerpos[index].col
-                    conPunto: true
-                    activo: app.sel === index
-                    onClick: { app.recorrido = false; app.sel = index }
+            Text {
+                text: "VISTA"
+                color: "#8fa0c8"
+                font.pixelSize: app.fs * 0.7
+                font.bold: true
+                anchors.right: parent.right
+            }
+            Chip { fs: app.fsB; anchors.right: parent.right; texto: "🎥 Seguir"; activo: app.modo === "seguir"; onClick: app.ponerModo("seguir") }
+            Chip { fs: app.fsB; anchors.right: parent.right; texto: "✋ Manual"; activo: app.modo === "manual"; onClick: app.ponerModo("manual") }
+            Chip { fs: app.fsB; anchors.right: parent.right; texto: "⬇ Arriba"; activo: app.modo === "arriba"; onClick: app.ponerModo("arriba") }
+            Chip { fs: app.fsB; anchors.right: parent.right; texto: "➡ Costado"; activo: app.modo === "costado"; onClick: app.ponerModo("costado") }
+            Row {
+                anchors.right: parent.right
+                spacing: app.fs * 0.4
+                Chip { fs: app.fsB; texto: "－"; onClick: app.zoom = Math.min(4, app.zoom * 1.25) }
+                Chip { fs: app.fsB; texto: "＋"; onClick: app.zoom = Math.max(0.25, app.zoom * 0.8) }
+            }
+            Text {
+                text: "Arrastrá para girar\nPellizcá para zoom"
+                color: "#6f7ca0"
+                font.pixelSize: app.fs * 0.6
+                horizontalAlignment: Text.AlignRight
+                anchors.right: parent.right
+            }
+        }
+
+        // --- Barra / grilla de cuerpos ---
+        Flickable {
+            id: barra
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: ui.mBot
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(ui.width - ui.mIzq - ui.mDer, grilla.width)
+            height: grilla.height
+            contentWidth: grilla.width
+            clip: true
+            Grid {
+                id: grilla
+                // En vertical: 4 columnas de botones grandes y parejos
+                columns: app.retrato ? 4 : app.cuerpos.length
+                spacing: app.fs * 0.4
+                property real anchoCelda: app.retrato ? (ui.width - ui.mIzq - ui.mDer - spacing * (columns - 1)) / columns : 0
+                Repeater {
+                    model: app.cuerpos.length
+                    delegate: Chip {
+                        fs: app.fsB
+                        ancho: grilla.anchoCelda
+                        texto: app.cuerpos[index].n
+                        punto: app.cuerpos[index].col
+                        conPunto: true
+                        activo: app.sel === index
+                        onClick: { app.recorrido = false; app.sel = index }
+                    }
                 }
             }
         }
-    }
 
-    Text {
-        x: app.fs
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: app.fs * 4
-        text: "Tamaños y distancias no están a escala · Texturas: Solar System Scope (CC BY 4.0)"
-        color: "#556080"
-        font.pixelSize: app.fs * 0.55
+        // --- Ficha del cuerpo elegido ---
+        Rectangle {
+            visible: app.sel >= 0
+            x: ui.mIzq
+            y: app.retrato ? barra.y - height - app.fs * 0.6 : titulo.y + titulo.height + app.fs * 0.6
+            width: app.retrato ? ui.width - ui.mIzq - ui.mDer : Math.min(ui.width * 0.38, app.fs * 20)
+            height: colFicha.height + app.fs * 1.6
+            radius: app.fs * 0.6
+            color: "#c0101626"
+            border.color: app.sel >= 0 ? app.cuerpos[app.sel].col : "white"
+            border.width: 2
+            MouseArea {
+                anchors.fill: parent
+                onClicked: app.fichaAbierta = !app.fichaAbierta
+            }
+            Column {
+                id: colFicha
+                x: app.fs * 0.8
+                y: app.fs * 0.8
+                width: parent.width - app.fs * 1.6
+                spacing: app.fs * 0.35
+                Text {
+                    width: parent.width
+                    text: app.fichaAbierta ? "Datos  ▾" : "Ver datos  ▸"
+                    color: "#8fa0c8"
+                    font.pixelSize: app.fs * 0.75
+                    font.bold: true
+                }
+                Repeater {
+                    model: app.sel >= 0 && app.fichaAbierta ? app.cuerpos[app.sel].dato : []
+                    delegate: Row {
+                        width: colFicha.width
+                        Text {
+                            width: parent.width * 0.42
+                            text: modelData[0]
+                            color: "#8fa0c8"
+                            font.pixelSize: app.fs * 0.85
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            width: parent.width * 0.58
+                            text: modelData[1]
+                            color: "white"
+                            font.pixelSize: app.fs * 0.85
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+                Rectangle { visible: app.fichaAbierta; width: parent.width; height: 1; color: "#33405f" }
+                Text {
+                    visible: app.fichaAbierta
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: app.sel >= 0 ? app.cuerpos[app.sel].curio : ""
+                    color: "#ffe8a3"
+                    font.pixelSize: app.fs * 0.85
+                }
+            }
+        }
     }
 
     // Botón tipo "chip" (recibe todo por propiedades)
@@ -491,8 +525,9 @@ Window {
         property bool conPunto: false
         property bool activo: false
         property real fs: 14
+        property real ancho: 0
         signal click()
-        width: filaChip.width + fs * 1.4
+        width: ancho > 0 ? ancho : filaChip.width + fs * 1.4
         height: fs * 2.4
         radius: height / 2
         color: activo ? "#3355aa" : (maCh.pressed ? "#2a3350" : "#c0182036")
