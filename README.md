@@ -1,14 +1,14 @@
-# Trivia EA888 Gen2
+# Test de IQ
 
-Trivia en QML para evaluar a mecánicos que se van a especializar en motores VW/Audi **EA888 de segunda generación** (1.8 y 2.0 TSI, por ejemplo CCZA, CDAA y CAEB). Corre en [Runik](https://github.com/nextsigner/runik).
+Test de IQ orientativo en QML para correr en [Runik](https://github.com/nextsigner/runik).
 
 ## Contenido
-- 22 preguntas de opción múltiple: identificación, construcción, distribución, inyección, turbo, fallas típicas, armado y diagnóstico.
+- 25 preguntas de razonamiento: series numéricas y de letras, códigos, analogías, el que no encaja, lógica, problemas y visión espacial.
+- Tiempo límite de 20 minutos. Se pueden saltear preguntas (cuentan como incorrectas).
 - Las preguntas y las opciones se mezclan en cada partida.
-- Después de cada respuesta muestra una explicación.
-- Al final da el porcentaje, un veredicto (para aprobar hace falta 70 % o más) y la lista de temas para repasar.
+- Al final muestra un IQ estimado, el nivel, el tiempo usado y una revisión con la respuesta correcta y su explicación.
 
-Las preguntas son una guía de evaluación general. Para valores exactos (torques, códigos de piezas, procedimientos), consultá siempre el manual oficial de VW (ELSA/erWin).
+El resultado es una estimación de entretenimiento (0 % de aciertos equivale a 70, 50 % a 100 y 100 % a 130). No es un test psicométrico validado.
 
 ## Cómo correrla
 En Runik ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
