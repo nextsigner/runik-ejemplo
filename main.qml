@@ -169,6 +169,7 @@ Window {
     property vector3d camObj: Qt.vector3d(0, 0, 0)
     property vector3d camUp: Qt.vector3d(0, 1, 0)
     property int camTick: 0
+    property real tiempo: 0          // reloj para animaciones (sin 'Animation on' en objetos 3D)
     property bool verEtiquetas: true
     property color colorParpadeo: "white"
 
@@ -336,6 +337,7 @@ Window {
             camara.position = app.camPos
             camara.rotation = Quaternion.lookAt(app.camPos, app.camObj, Qt.vector3d(0, 0, -1), app.camUp)
             app.camTick++
+            app.tiempo += 0.016
         }
     }
 
@@ -370,9 +372,7 @@ Window {
             visible: app.verTierra
             source: "#Sphere"
             scale: Qt.vector3d(2, 2, 2)
-            property real rotTierra: 0
-            eulerRotation.y: rotTierra
-            NumberAnimation on rotTierra { from: 0; to: 360; duration: 20000; loops: Animation.Infinite }
+            eulerRotation.y: app.tiempo * 18
             materials: PrincipledMaterial { baseColorMap: Texture { source: "imgs/mundo.jpg" }; roughness: 0.6 }
         }
 
@@ -381,9 +381,16 @@ Window {
         id: rueda
         eulerRotation.z: app.giroRueda
 
-        // ---- Banda zodiacal: 72 bloques de 5° (cilindro hueco sólido) ----
+        // ---- Banda zodiacal: 12 sólidos curvos de 30° + marcas de grados (ArcosZodiaco.qml) ----
+        Loader3D {
+            id: cargadorArcos
+            active: app.listo && app.verBanda
+            source: "ArcosZodiaco.qml"
+            eulerRotation.z: 180 - app.asc
+        }
+        // Respaldo: si QtQuick3D.Helpers no está disponible en Runik, bloques de 5°
         Repeater3D {
-            model: app.listo && app.verBanda ? 72 : 0
+            model: app.listo && app.verBanda && cargadorArcos.status === Loader3D.Error ? 72 : 0
             delegate: Model {
                 source: "#Cube"
                 position: app.pol(index * 5 + 2.5, app.d, 0)
@@ -527,8 +534,7 @@ Window {
                 property var v: app.vis[cb.i]
                 property bool sel: app.cbi === cb.i
                 property vector3d p: app.posCuerpo(cb.i)
-                property real giro: 0
-                NumberAnimation on giro { from: 0; to: 360; duration: 30000; loops: Animation.Infinite }
+                property real giro: app.tiempo * 12
 
                 // Planetas: esfera con la textura de zool3d
                 Model {
@@ -608,15 +614,7 @@ Window {
             Model {
                 y: -55
                 source: "#Cube"
-                property real senGiro: 0
-                eulerRotation.y: senGiro
-                SequentialAnimation on senGiro {
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 15; duration: 250 }
-                    NumberAnimation { to: 0; duration: 250 }
-                    NumberAnimation { to: -15; duration: 250 }
-                    NumberAnimation { to: 0; duration: 250 }
-                }
+                eulerRotation.y: Math.sin(app.tiempo * 6.283) * 15
                 scale: Qt.vector3d(0.5, 0.12, 0.5)
                 materials: PrincipledMaterial { baseColor: "white" }
             }

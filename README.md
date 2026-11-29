@@ -3,7 +3,7 @@
 Adaptación a **Qt 6 / QtQuick3D** de la rueda zodiacal 3D de [nextsigner/zool3d](https://github.com/nextsigner/zool3d) (hecha para Qt 5.14.2), para que corra en [Runik](https://github.com/nextsigner/runik).
 
 ## Qué se tomó de zool3d
-- **Banda de signos**: 360 bloques de 1° que forman un cilindro hueco sólido, con los colores de zool3d (fuego rojo, tierra `#FBE103`, aire `#09F4E2`, agua `#1976D2`) y los glifos de los signos.
+- **Banda de signos**: 12 sólidos curvos de 30° (uno por signo) generados con `ProceduralMesh` en `ArcosZodiaco.qml`, con los colores de zool3d (fuego rojo, tierra `#FBE103`, aire `#09F4E2`, agua `#1976D2`), los glifos de los signos y las marcas de los 360 grados en una sola malla. Si el módulo `QtQuick3D.Helpers` no estuviera disponible, se usan bloques de 5° como respaldo.
 - **Casas**: ejes verdes desde el centro y número de casa al final. Los ejes de la casa donde está el cuerpo elegido se ponen en rojo.
 - **Cuerpos**: planetas como esferas con las texturas de zool3d (Saturno y Urano con anillo), ubicados en carriles fijos y alturas por grupo (personales, sociales, transpersonales). Nodos, Quirón, Selena, Lilith y asteroides van como cubos con su glifo.
 - **La Tierra** girando en el centro, **4 luces direccionales**, el **grado elegido parpadeando** (blanco, rojo, amarillo) y el puntero **"Sen"** apuntando al grado.
