@@ -1,14 +1,15 @@
-# Test de IQ
+# Sistema Solar 3D
 
-Test de IQ orientativo en QML para correr en [Runik](https://github.com/nextsigner/runik).
+Sistema solar animado en QtQuick3D para correr en [Runik](https://github.com/nextsigner/runik). Pensado para verse en pantalla grande.
 
-## Contenido
-- 25 preguntas de razonamiento: series numéricas y de letras, códigos, analogías, el que no encaja, lógica, problemas y visión espacial.
-- Tiempo límite de 20 minutos. Se pueden saltear preguntas (cuentan como incorrectas).
-- Las preguntas y las opciones se mezclan en cada partida.
-- Al final muestra un IQ estimado, el nivel, el tiempo usado y una revisión con la respuesta correcta y su explicación.
+## Cómo se usa
+- Tocá un planeta en la escena 3D, o su botón en la barra de abajo, y la cámara viaja hasta él y lo sigue en su órbita.
+- Cada cuerpo tiene una ficha con su diámetro, distancia al Sol, rotación, año, lunas y un dato curioso.
+- **Recorrido**: visita todos los cuerpos solos, uno cada 12 segundos.
+- **Pausa** y **Velocidad** (x0,5 a x8) controlan la animación. **Vista general** vuelve a mostrar todo el sistema.
+- En la PC: flechas izquierda/derecha para cambiar de planeta, espacio para pausar y Esc para volver.
 
-El resultado es una estimación de entretenimiento (0 % de aciertos equivale a 70, 50 % a 100 y 100 % a 130). No es un test psicométrico validado.
+Tamaños y distancias no están a escala real (si lo estuvieran, casi no se verían los planetas). Las velocidades orbitales sí respetan la proporción entre planetas.
 
 ## Cómo correrla
 En Runik ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
