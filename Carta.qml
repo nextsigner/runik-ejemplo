@@ -369,7 +369,10 @@ Item {
             source: "#Sphere"
             scale: Qt.vector3d(2, 2, 2)
             eulerRotation.y: app.tiempo * 18
-            materials: PrincipledMaterial { baseColorMap: Texture { source: "imgs/mundo.jpg" }; roughness: 0.6 }
+            materials: PrincipledMaterial {
+                baseColorMap: Texture { source: "imgs/mundo.jpg" }
+                roughness: 0.6
+            }
         }
 
         // ===== Rueda: todo lo que gira junto =====
