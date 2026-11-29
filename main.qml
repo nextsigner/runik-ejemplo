@@ -1,441 +1,381 @@
 import QtQuick
 import QtQuick.Controls
 
-// Laberinto Runik: juego sencillo de laberinto con joystick en pantalla.
-// Comé todos los puntos y escapá de los enemigos.
-// Las pastillas grandes los asustan por un rato y te los podés comer.
+// Trivia EA888 Gen2: evaluación para mecánicos que se van a especializar
+// en motores VW/Audi EA888 de segunda generación (1.8 / 2.0 TSI).
 
 Window {
     id: app
     visible: true
     width: Qt.platform.os === 'android' ? Screen.width : 480
     height: Qt.platform.os === 'android' ? Screen.height : 860
-    color: "#0b0e1a"
-    title: "Laberinto Runik"
+    color: "#10141f"
+    title: "Trivia EA888 Gen2"
 
-    // # pared · . punto · o pastilla · P jugador · G enemigos
-    readonly property var mapa: [
-        "###############",
-        "#o....#.#....o#",
-        "#.##.##.##.##.#",
-        "#.............#",
-        "#.##.#####.##.#",
-        "#....#...#....#",
-        "####.#.#.#.####",
-        "#......G......#",
-        "####.##.##.####",
-        "#.##.......##.#",
-        "#....#.#.#....#",
-        "##.#.#.#.#.#.##",
-        "#.............#",
-        "#.##.##.##.##.#",
-        "#o.....P.....o#",
-        "###############"
+    property int fs: Math.max(14, width * 0.042)
+    property string pantalla: "inicio"   // inicio · pregunta · final
+    property var orden: []
+    property var opcionesOrden: []
+    property int actual: 0
+    property int correctas: 0
+    property int elegida: -1
+    property var falladas: []
+
+    // En cada pregunta, la opción 0 es la correcta (se mezclan al mostrarlas)
+    readonly property var preguntas: [
+        { t: "Identificación", p: "¿Cuál de estos códigos de motor corresponde a un EA888 de 2.ª generación?",
+          o: ["CCZA", "CCTA", "CJXA", "BWA"],
+          e: "CCZA (2.0 TSI) es Gen2, igual que CDAA (1.8 TSI) y CAEB (Audi). CCTA es Gen1, CJXA es Gen3 y BWA es el EA113." },
+        { t: "Construcción", p: "¿De qué material es el bloque del EA888 Gen2?",
+          o: ["Hierro fundido gris, de pared delgada", "Aluminio con camisas de acero", "Aluminio sin camisas (Alusil)", "Magnesio"],
+          e: "El bloque es de hierro fundido gris de pared delgada; la culata es de aluminio." },
+        { t: "Distribución", p: "En un EA888 Gen2 de VW (por ejemplo CCZ), ¿qué árbol de levas tiene variador de fase?",
+          o: ["Solo el de admisión", "Solo el de escape", "Ambos", "Ninguno"],
+          e: "Gen2 tiene variador solo en admisión. Algunos Audi suman AVS (alzada variable) en escape, que no es un variador de fase. La Gen3 varía ambos." },
+        { t: "Distribución", p: "¿Cuántas cadenas tiene el conjunto de distribución del EA888?",
+          o: ["Tres: distribución, ejes de balance y bomba de aceite", "Una sola cadena", "Dos: distribución y bomba de agua", "Ninguna, usa correa dentada"],
+          e: "Son tres cadenas: la de distribución (árboles de levas), la de los ejes de balance y la de la bomba de aceite." },
+        { t: "Construcción", p: "¿Cómo funcionan los ejes de balance del EA888?",
+          o: ["Son dos, giran al doble de vueltas que el cigüeñal y en sentidos opuestos", "Es uno solo, a la misma velocidad del cigüeñal", "Son dos, a la mitad de vueltas del cigüeñal", "No tiene ejes de balance"],
+          e: "Dos ejes contrarrotantes al doble de rpm del cigüeñal cancelan las vibraciones de segundo orden del 4 cilindros en línea." },
+        { t: "Fallas típicas", p: "¿Cuál es la falla conocida del tensor de cadena original en los primeros Gen1/Gen2?",
+          o: ["Pierde la retención y deja saltar la cadena, sobre todo al arrancar tras estar parado", "Se tapa el filtro de aceite del tensor", "Se rompe la guía de plástico del cárter", "Pierde el resorte de la bomba de agua"],
+          e: "El tensor original podía retraerse sin presión de aceite y la cadena saltaba dientes. Se reemplaza por el tensor revisado (con traba) y se revisa el estiramiento de la cadena." },
+        { t: "Fallas típicas", p: "Si la cadena de distribución salta varios dientes, ¿qué es lo más probable?",
+          o: ["Contacto entre válvulas y pistones: es un motor de interferencia", "Solo una pérdida de potencia, sin daño", "El motor no arranca pero no hay daño interno", "Se activa el modo de emergencia y se corrige solo"],
+          e: "El EA888 es de interferencia: un salto de cadena suele doblar válvulas y puede dañar pistones." },
+        { t: "Diagnóstico", p: "¿Qué código de falla suele aparecer con la cadena de distribución estirada?",
+          o: ["P0016 (correlación cigüeñal / árbol de levas)", "P0420 (eficiencia del catalizador)", "P0101 (caudalímetro)", "P0700 (transmisión)"],
+          e: "P0016 indica que la posición del árbol de levas no se corresponde con la del cigüeñal, típico de cadena estirada o salto de diente." },
+        { t: "Fallas típicas", p: "¿Cuál es la causa principal del consumo excesivo de aceite en el EA888 Gen2?",
+          o: ["Aros de control de aceite con orificios de drenaje que se tapan con carbonilla", "Retenes del turbo dañados de fábrica", "Juntas de tapa de válvulas", "Bomba de aceite con exceso de presión"],
+          e: "El diseño original de pistón y aros acumulaba carbonilla en los drenajes del aro de aceite. La solución de fábrica fue cambiar a pistones y aros revisados." },
+        { t: "Fallas típicas", p: "¿Qué síntomas suele dar la falla de la válvula PCV / separador de aceite (en la tapa de válvulas)?",
+          o: ["Silbido, ralentí inestable, mezcla pobre (P0171) y succión fuerte al sacar la tapa de aceite", "Humo negro y olor a nafta", "Ruido metálico en la distribución", "Sobrecalentamiento del motor"],
+          e: "La membrana rota genera una entrada de aire no medida: mezcla pobre, ralentí irregular, silbido y vacío excesivo en el cárter." },
+        { t: "Inyección", p: "¿Por qué el EA888 Gen2 acumula carbonilla en las válvulas de admisión?",
+          o: ["Porque es de inyección directa: el combustible no lava las válvulas", "Por usar nafta de bajo octanaje", "Porque el turbo empuja aceite a la admisión siempre", "Por falla del termostato"],
+          e: "Con inyección directa, los vapores del PCV y la EGR interna se depositan en las válvulas sin que el combustible los limpie." },
+        { t: "Mantenimiento", p: "¿Cuál es el método más usado para limpiar la carbonilla de las válvulas de admisión?",
+          o: ["Granallado con cáscara de nuez, con el múltiple de admisión desmontado", "Aditivo en el tanque de combustible", "Cambio de bujías", "Lavado del circuito de refrigeración"],
+          e: "Los aditivos en el combustible no llegan a las válvulas en un motor de inyección directa. Se hace limpieza mecánica, por ejemplo con cáscara de nuez." },
+        { t: "Inyección", p: "Al desmontar un inyector del EA888 Gen2, ¿qué hay que hacer siempre?",
+          o: ["Reemplazar el anillo de teflón de la punta, con la herramienta especial de montaje", "Engrasar la punta con grasa de litio", "Reutilizar el anillo si no está roto", "Sellar con silicona"],
+          e: "El anillo de PTFE de la cámara de combustión es de un solo uso y se calibra con herramienta especial para que no haya fugas de compresión." },
+        { t: "Inyección", p: "¿Cuál es aproximadamente la presión máxima de la bomba de alta en el EA888 Gen2?",
+          o: ["Alrededor de 150 bar", "Alrededor de 5 bar", "Alrededor de 50 bar", "Más de 1000 bar"],
+          e: "El circuito de alta de la Gen2 trabaja hasta unos 150 bar. El de baja (bomba del tanque) anda en unos pocos bar." },
+        { t: "Sobrealimentación", p: "En el 2.0 TSI CCZ, ¿qué turbo lleva y cómo está montado?",
+          o: ["Un K03 integrado al múltiple de escape", "Un twin-scroll integrado en la culata", "Dos turbos en paralelo", "Un compresor volumétrico"],
+          e: "El CCZ usa un K03 integrado al múltiple. El múltiple de escape integrado en la culata llegó con la Gen3." },
+        { t: "Sobrealimentación", p: "Si se rompe la membrana de la válvula de descarga del turbo (N249 / diverter), ¿qué pasa?",
+          o: ["Pérdida de presión de turbo, poca potencia y código de presión baja (P0299)", "El motor se pasa de vueltas", "Exceso de presión de turbo", "Falla de encendido en un cilindro"],
+          e: "La válvula queda abierta y recircula el aire comprimido: no se alcanza la presión de turbo pedida." },
+        { t: "Armado", p: "Al cambiar la junta de culata, ¿qué se hace con los tornillos de culata?",
+          o: ["Se reemplazan siempre: son de estiramiento (torque más ángulo)", "Se reutilizan si las roscas están bien", "Se reutilizan con traba química", "Se ajustan solo con torque, sin ángulo"],
+          e: "Son tornillos de estiramiento: después de usarse quedan deformados y se reemplazan por nuevos, ajustando con torque más ángulo." },
+        { t: "Armado", p: "El tornillo central (válvula de control) del variador de admisión del EA888, ¿qué rosca tiene?",
+          o: ["Rosca izquierda", "Rosca derecha común", "No tiene rosca: es a presión", "Rosca derecha con traba química"],
+          e: "Es de rosca izquierda: si se afloja al revés se puede dañar. Usá la herramienta especial y el torque del manual." },
+        { t: "Generaciones", p: "¿Cuál de estas características es de la Gen3 y NO de la Gen2?",
+          o: ["Múltiple de escape integrado en la culata", "Inyección directa", "Ejes de balance", "Turbo"],
+          e: "Inyección directa, ejes de balance y turbo ya estaban en la Gen2. El múltiple integrado en la culata es de la Gen3." },
+        { t: "Mantenimiento", p: "¿Qué norma de aceite VW corresponde al EA888 Gen2 nafta?",
+          o: ["VW 502 00 (o 504 00 en plan long-life)", "VW 505 01", "VW 507 00 solamente", "VW 508 00"],
+          e: "502 00 es la norma para nafteros con intervalo fijo (504 00 para long-life). 505 01 era para diésel PD y 508 00 es para motores más nuevos de baja viscosidad." },
+        { t: "Diagnóstico", p: "¿Cuál es el orden de encendido del EA888?",
+          o: ["1-3-4-2", "1-2-3-4", "1-4-3-2", "1-2-4-3"],
+          e: "Como la mayoría de los 4 cilindros en línea, el orden es 1-3-4-2." },
+        { t: "Diagnóstico", p: "Hay una falla de encendido en el cilindro 2 (P0302). ¿Cuál es la primera prueba más eficiente?",
+          o: ["Intercambiar la bobina del cilindro 2 con otro cilindro y ver si la falla se traslada", "Cambiar las 4 bobinas y las bujías", "Bajar la culata", "Cambiar el inyector del cilindro 2"],
+          e: "Si la falla se mueve con la bobina, la bobina es la culpable. Si no se mueve, seguí con la bujía, el inyector y la compresión." }
     ]
-    property int cols: 15
-    property int rows: mapa.length
-    property int fs: Math.max(14, width * 0.045)
-    property real tile: Math.floor(Math.min((width - fs) / cols, (height * 0.6) / rows))
 
-    property var grid: []
-    property int puntos: 0
-    property int record: 0
-    property int vidas: 3
-    property int nivel: 1
-    property int restantes: 0
-    property int miedo: 0
-    property int ticks: 0
-    property bool animar: true
-    property string estado: "listo"   // listo · jugando · perdiste · ganaste
+    property var q: pantalla === "pregunta" && orden.length > 0 ? preguntas[orden[actual]] : null
+    property int porcentaje: Math.round(correctas * 100 / preguntas.length)
 
-    // Jugador: posición, dirección actual y dirección pedida
-    property int px: 0
-    property int py: 0
-    property int pdx: 0
-    property int pdy: 0
-    property int wdx: 0
-    property int wdy: 0
-    property int sx: 0
-    property int sy: 0
-    property int gsx: 0
-    property int gsy: 0
-
-    readonly property var colores: ["#ff4d6d", "#ff9f1c", "#c77dff"]
-    readonly property var dirs: [[1, 0], [-1, 0], [0, 1], [0, -1]]
-
-    ListModel { id: enemigos }
-
-    function libre(x, y) {
-        if (y < 0 || y >= rows || x < 0 || x >= cols) return false
-        return grid[y][x] !== '#'
-    }
-
-    function nuevoJuego() {
-        puntos = 0
-        vidas = 3
-        nivel = 1
-        iniciarNivel()
-    }
-
-    function iniciarNivel() {
-        let g = []
-        restantes = 0
-        for (let y = 0; y < rows; y++) {
-            let fila = mapa[y].split('')
-            for (let x = 0; x < cols; x++) {
-                let c = fila[x]
-                if (c === 'P') { sx = x; sy = y; fila[x] = ' ' }
-                else if (c === 'G') { gsx = x; gsy = y; fila[x] = ' ' }
-                else if (c === '.' || c === 'o') restantes++
-            }
-            g.push(fila)
+    function mezclar(a) {
+        let b = a.slice()
+        for (let i = b.length - 1; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1))
+            let tmp = b[i]; b[i] = b[j]; b[j] = tmp
         }
-        grid = g
-        reubicar()
-        estado = "listo"
-        tablero.requestPaint()
+        return b
     }
 
-    function reubicar() {
-        animar = false
-        px = sx; py = sy
-        pdx = 0; pdy = 0; wdx = 0; wdy = 0
-        miedo = 0
-        enemigos.clear()
-        for (let i = 0; i < 3; i++) {
-            enemigos.append({ gx: gsx, gy: gsy, dx: 0, dy: 0, espera: i * 10 + 4, color: colores[i] })
-        }
-        animar = true
+    function empezar() {
+        let idx = []
+        for (let i = 0; i < preguntas.length; i++) idx.push(i)
+        orden = mezclar(idx)
+        actual = 0
+        correctas = 0
+        falladas = []
+        cargar()
+        pantalla = "pregunta"
     }
 
-    function paso() {
-        if (estado !== "jugando") return
-        ticks++
-
-        // Jugador: gira si puede, si no sigue derecho
-        if ((wdx !== 0 || wdy !== 0) && libre(px + wdx, py + wdy)) { pdx = wdx; pdy = wdy }
-        if (libre(px + pdx, py + pdy)) { px += pdx; py += pdy }
-
-        comer()
-        if (estado !== "jugando") return
-        if (choque()) return
-
-        // Enemigos: más lentos que el jugador; asustados, todavía más
-        let mover = miedo > 0 ? (ticks % 2 === 0) : (ticks % 4 !== 0 || nivel >= 4)
-        if (mover) moverEnemigos()
-        choque()
-
-        if (miedo > 0) miedo--
+    function cargar() {
+        elegida = -1
+        opcionesOrden = mezclar([0, 1, 2, 3])
+        flick.contentY = 0
     }
 
-    function comer() {
-        let c = grid[py][px]
-        if (c === '.' || c === 'o') {
-            grid[py][px] = ' '
-            restantes--
-            if (c === '.') {
-                puntos += 10
-            } else {
-                puntos += 50
-                miedo = Math.max(15, 50 - nivel * 5)
-            }
-            if (puntos > record) record = puntos
-            tablero.requestPaint()
-            if (restantes <= 0) estado = "ganaste"
+    function responder(i) {
+        if (elegida >= 0) return
+        elegida = i
+        if (opcionesOrden[i] === 0) {
+            correctas++
+        } else {
+            let f = falladas.slice()
+            f.push(orden[actual])
+            falladas = f
         }
     }
 
-    function moverEnemigos() {
-        for (let i = 0; i < enemigos.count; i++) {
-            let e = enemigos.get(i)
-            if (e.espera > 0) { enemigos.setProperty(i, "espera", e.espera - 1); continue }
-
-            let opciones = []
-            for (let d of dirs) {
-                if (!libre(e.gx + d[0], e.gy + d[1])) continue
-                if (d[0] === -e.dx && d[1] === -e.dy && (e.dx !== 0 || e.dy !== 0)) continue
-                opciones.push(d)
-            }
-            if (opciones.length === 0) opciones.push([-e.dx, -e.dy])
-
-            let elegida = opciones[Math.floor(Math.random() * opciones.length)]
-            let persigue = Math.random() < Math.min(0.9, 0.6 + nivel * 0.08)
-            if (miedo > 0 || persigue) {
-                let mejor = miedo > 0 ? -1 : 1e9
-                for (let d of opciones) {
-                    let dist = Math.abs(e.gx + d[0] - px) + Math.abs(e.gy + d[1] - py)
-                    if ((miedo > 0 && dist > mejor) || (miedo === 0 && dist < mejor)) {
-                        mejor = dist
-                        elegida = d
-                    }
-                }
-            }
-            enemigos.setProperty(i, "dx", elegida[0])
-            enemigos.setProperty(i, "dy", elegida[1])
-            enemigos.setProperty(i, "gx", e.gx + elegida[0])
-            enemigos.setProperty(i, "gy", e.gy + elegida[1])
+    function siguiente() {
+        if (actual + 1 >= preguntas.length) {
+            pantalla = "final"
+            flick.contentY = 0
+            return
         }
+        actual++
+        cargar()
     }
 
-    function choque() {
-        for (let i = 0; i < enemigos.count; i++) {
-            let e = enemigos.get(i)
-            if (e.gx !== px || e.gy !== py) continue
-            if (miedo > 0) {
-                puntos += 200
-                if (puntos > record) record = puntos
-                enemigos.setProperty(i, "gx", gsx)
-                enemigos.setProperty(i, "gy", gsy)
-                enemigos.setProperty(i, "dx", 0)
-                enemigos.setProperty(i, "dy", 0)
-                enemigos.setProperty(i, "espera", 12)
-            } else {
-                vidas--
-                estado = vidas <= 0 ? "perdiste" : "listo"
-                if (vidas > 0) reubicar()
-                return true
-            }
-        }
-        return false
-    }
-
-    function pedirDireccion(dx, dy) {
-        wdx = dx
-        wdy = dy
-        if (estado === "listo") estado = "jugando"
-    }
-
-    Timer {
-        interval: Math.max(85, 170 - app.nivel * 12)
-        running: app.estado === "jugando"
-        repeat: true
-        onTriggered: app.paso()
-    }
-
-    Component.onCompleted: nuevoJuego()
-
-    // Teclado (para probar en la PC)
-    Item {
+    Flickable {
+        id: flick
         anchors.fill: parent
-        focus: true
-        Keys.onPressed: (ev) => {
-            if (ev.key === Qt.Key_Left) app.pedirDireccion(-1, 0)
-            else if (ev.key === Qt.Key_Right) app.pedirDireccion(1, 0)
-            else if (ev.key === Qt.Key_Up) app.pedirDireccion(0, -1)
-            else if (ev.key === Qt.Key_Down) app.pedirDireccion(0, 1)
-            else if (ev.key === Qt.Key_Escape) Qt.quit()
-        }
-    }
+        contentHeight: col.height + app.fs * 3
+        clip: true
 
-    // --- Marcador ---
-    Item {
-        id: hud
-        width: parent.width
-        height: app.fs * 3
-        Text {
-            text: "Puntos " + app.puntos + "\nRécord " + app.record
-            color: "white"
-            font.pixelSize: app.fs * 0.8
-            anchors.left: parent.left
-            anchors.leftMargin: app.fs * 0.6
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Text {
-            text: "Nivel " + app.nivel + "\n" + "● ".repeat(Math.max(0, app.vidas))
-            color: "#7CFF6B"
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: app.fs * 0.8
-            anchors.centerIn: parent
-        }
-        Button {
-            text: "Salir"
-            font.pixelSize: app.fs * 0.7
-            anchors.right: parent.right
-            anchors.rightMargin: app.fs * 0.6
-            anchors.verticalCenter: parent.verticalCenter
-            onClicked: Qt.quit()
-        }
-    }
+        Column {
+            id: col
+            width: parent.width - app.fs * 2
+            x: app.fs
+            y: app.fs
+            spacing: app.fs * 0.8
 
-    // --- Laberinto ---
-    Item {
-        id: zona
-        width: app.cols * app.tile
-        height: app.rows * app.tile
-        anchors.top: hud.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-
-        Canvas {
-            id: tablero
-            anchors.fill: parent
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onPaint: {
-                let ctx = getContext("2d")
-                let t = app.tile
-                ctx.clearRect(0, 0, width, height)
-                for (let y = 0; y < app.grid.length; y++) {
-                    for (let x = 0; x < app.cols; x++) {
-                        let c = app.grid[y][x]
-                        if (c === '#') {
-                            ctx.fillStyle = "#24368f"
-                            ctx.fillRect(x * t + 1, y * t + 1, t - 2, t - 2)
-                        } else if (c === '.' || c === 'o') {
-                            ctx.fillStyle = c === '.' ? "#ffe8a3" : "#ffffff"
-                            ctx.beginPath()
-                            ctx.arc(x * t + t / 2, y * t + t / 2, c === '.' ? t * 0.1 : t * 0.27, 0, Math.PI * 2)
-                            ctx.fill()
-                        }
-                    }
+            // ---------- Inicio ----------
+            Column {
+                width: parent.width
+                spacing: app.fs
+                visible: app.pantalla === "inicio"
+                Item { width: 1; height: app.fs * 2 }
+                Text {
+                    width: parent.width
+                    text: "Trivia EA888 Gen2"
+                    color: "white"
+                    font.pixelSize: app.fs * 1.8
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
                 }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    color: "#aab4cc"
+                    font.pixelSize: app.fs
+                    text: "Evaluación para mecánicos que se van a especializar en motores 1.8 y 2.0 TSI EA888 de segunda generación.\n\n"
+                          + app.preguntas.length + " preguntas de opción múltiple sobre construcción, distribución, inyección, turbo, fallas típicas y diagnóstico.\n\nPara aprobar: 70 % o más."
+                }
+                Boton { texto: "Empezar"; fs: app.fs; onClick: app.empezar() }
+                Boton { texto: "Salir"; fs: app.fs; secundario: true; onClick: Qt.quit() }
             }
-        }
 
-        // Enemigos
-        Repeater {
-            model: enemigos
-            delegate: Rectangle {
-                id: ene
-                property int egx: model.gx
-                property int egy: model.gy
-                width: app.tile * 0.86
-                height: width
-                radius: width * 0.35
-                x: model.gx * app.tile + (app.tile - width) / 2
-                y: model.gy * app.tile + (app.tile - height) / 2
-                color: app.miedo > 0 ? ((app.miedo < 10 && app.miedo % 2 === 0) ? "white" : "#3b5bdb") : model.color
-                Behavior on x { enabled: app.animar; NumberAnimation { duration: 120 } }
-                Behavior on y { enabled: app.animar; NumberAnimation { duration: 120 } }
+            // ---------- Pregunta ----------
+            Column {
+                width: parent.width
+                spacing: app.fs * 0.8
+                visible: app.pantalla === "pregunta"
+
                 Row {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -parent.height * 0.08
-                    spacing: parent.width * 0.12
-                    Repeater {
-                        model: 2
-                        Rectangle {
-                            width: app.tile * 0.24; height: width; radius: width / 2
+                    width: parent.width
+                    Text {
+                        width: parent.width / 2
+                        text: "Pregunta " + (app.actual + 1) + " de " + app.preguntas.length
+                        color: "#aab4cc"
+                        font.pixelSize: app.fs * 0.8
+                    }
+                    Text {
+                        width: parent.width / 2
+                        horizontalAlignment: Text.AlignRight
+                        text: "Correctas: " + app.correctas
+                        color: "#7CFF6B"
+                        font.pixelSize: app.fs * 0.8
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: app.fs * 0.3
+                    radius: height / 2
+                    color: "#222a40"
+                    Rectangle {
+                        width: parent.width * (app.actual + (app.elegida >= 0 ? 1 : 0)) / app.preguntas.length
+                        height: parent.height
+                        radius: height / 2
+                        color: "#4c7dff"
+                    }
+                }
+                Text {
+                    text: app.q ? app.q.t.toUpperCase() : ""
+                    color: "#ff9f1c"
+                    font.pixelSize: app.fs * 0.75
+                    font.bold: true
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: app.q ? app.q.p : ""
+                    color: "white"
+                    font.pixelSize: app.fs * 1.15
+                    font.bold: true
+                }
+
+                Repeater {
+                    model: 4
+                    delegate: Rectangle {
+                        id: op
+                        property int idxReal: app.opcionesOrden.length === 4 ? app.opcionesOrden[index] : 0
+                        property bool esCorrecta: idxReal === 0
+                        property bool marcada: app.elegida === index
+                        width: col.width
+                        height: txtOp.implicitHeight + app.fs * 1.4
+                        radius: app.fs * 0.5
+                        color: app.elegida < 0 ? (maOp.pressed ? "#2f3a5c" : "#1c2338")
+                             : esCorrecta ? "#1f5f2e"
+                             : marcada ? "#6b1f2a" : "#1c2338"
+                        border.color: app.elegida >= 0 && esCorrecta ? "#7CFF6B" : "#2f3a5c"
+                        border.width: 2
+                        Text {
+                            id: txtOp
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: app.fs * 0.7
+                            anchors.verticalCenter: parent.verticalCenter
+                            wrapMode: Text.WordWrap
                             color: "white"
-                            Rectangle {
-                                width: parent.width * 0.5; height: width; radius: width / 2
-                                color: "#111"
-                                x: parent.width * 0.25 + px2 * parent.width * 0.2
-                                y: parent.height * 0.25 + py2 * parent.height * 0.2
-                                property int px2: Math.sign(app.px - ene.egx)
-                                property int py2: Math.sign(app.py - ene.egy)
-                            }
+                            font.pixelSize: app.fs
+                            text: (app.q ? app.q.o[op.idxReal] : "")
+                                  + (app.elegida >= 0 && op.esCorrecta ? "  ✔" : "")
+                                  + (app.elegida >= 0 && op.marcada && !op.esCorrecta ? "  ✘" : "")
+                        }
+                        MouseArea {
+                            id: maOp
+                            anchors.fill: parent
+                            onClicked: app.responder(index)
                         }
                     }
                 }
-            }
-        }
 
-        // Jugador
-        Rectangle {
-            id: jugador
-            width: app.tile * 0.86
-            height: width
-            radius: width / 2
-            color: "#7CFF6B"
-            border.color: "#3fbf35"
-            border.width: Math.max(1, app.tile * 0.06)
-            x: app.px * app.tile + (app.tile - width) / 2
-            y: app.py * app.tile + (app.tile - height) / 2
-            Behavior on x { enabled: app.animar; NumberAnimation { duration: 110 } }
-            Behavior on y { enabled: app.animar; NumberAnimation { duration: 110 } }
-            Row {
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: app.pdx * parent.width * 0.12
-                anchors.verticalCenterOffset: app.pdy * parent.height * 0.12 - parent.height * 0.06
-                spacing: parent.width * 0.16
+                Rectangle {
+                    visible: app.elegida >= 0
+                    width: parent.width
+                    height: txtExp.implicitHeight + app.fs * 1.4
+                    radius: app.fs * 0.5
+                    color: "#161c2c"
+                    border.color: "#3d4a72"
+                    Text {
+                        id: txtExp
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: app.fs * 0.7
+                        anchors.verticalCenter: parent.verticalCenter
+                        wrapMode: Text.WordWrap
+                        color: "#d6ddf0"
+                        font.pixelSize: app.fs * 0.9
+                        text: app.elegida < 0 || !app.q ? ""
+                              : ((app.opcionesOrden[app.elegida] === 0 ? "¡Correcto! " : "Incorrecto. ") + app.q.e)
+                    }
+                }
+                Boton {
+                    visible: app.elegida >= 0
+                    fs: app.fs
+                    texto: app.actual + 1 >= app.preguntas.length ? "Ver resultado" : "Siguiente"
+                    onClick: app.siguiente()
+                }
+            }
+
+            // ---------- Final ----------
+            Column {
+                width: parent.width
+                spacing: app.fs * 0.8
+                visible: app.pantalla === "final"
+                Item { width: 1; height: app.fs }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: app.porcentaje + " %"
+                    color: app.porcentaje >= 70 ? "#7CFF6B" : "#ff4d6d"
+                    font.pixelSize: app.fs * 3
+                    font.bold: true
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: "white"
+                    font.pixelSize: app.fs * 1.1
+                    text: app.correctas + " de " + app.preguntas.length + " correctas\n"
+                          + (app.porcentaje >= 90 ? "Excelente: listo para especializarse en EA888 Gen2."
+                           : app.porcentaje >= 70 ? "Aprobado: conviene repasar los temas que falló."
+                           : "No aprobado: necesita capacitación antes de especializarse.")
+                }
+                Text {
+                    visible: app.falladas.length > 0
+                    text: "Temas para repasar"
+                    color: "#ff9f1c"
+                    font.pixelSize: app.fs
+                    font.bold: true
+                }
                 Repeater {
-                    model: 2
-                    Rectangle { width: app.tile * 0.14; height: width * 1.4; radius: width / 2; color: "#102010" }
+                    model: app.pantalla === "final" ? app.falladas : []
+                    delegate: Rectangle {
+                        width: col.width
+                        height: txtF.implicitHeight + app.fs
+                        radius: app.fs * 0.4
+                        color: "#1c2338"
+                        Text {
+                            id: txtF
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: app.fs * 0.6
+                            anchors.verticalCenter: parent.verticalCenter
+                            wrapMode: Text.WordWrap
+                            color: "#d6ddf0"
+                            font.pixelSize: app.fs * 0.85
+                            textFormat: Text.StyledText
+                            text: "<b>" + app.preguntas[modelData].p + "</b><br>Respuesta: " + app.preguntas[modelData].o[0]
+                        }
+                    }
                 }
-            }
-        }
-
-        // Mensajes
-        Rectangle {
-            anchors.fill: parent
-            color: "#b0000000"
-            visible: app.estado !== "jugando"
-            Text {
-                anchors.centerIn: parent
-                width: parent.width * 0.9
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                color: "white"
-                font.pixelSize: app.fs
-                text: app.estado === "listo" ? "Mové el joystick\npara empezar"
-                    : app.estado === "ganaste" ? "¡Nivel " + app.nivel + " superado!\nTocá para seguir"
-                    : "¡Perdiste!\n" + app.puntos + " puntos\nTocá para reiniciar"
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: app.estado !== "listo"
-                onClicked: {
-                    if (app.estado === "ganaste") { app.nivel++; app.iniciarNivel() }
-                    else if (app.estado === "perdiste") app.nuevoJuego()
-                }
+                Boton { texto: "Volver a empezar"; fs: app.fs; onClick: app.empezar() }
+                Boton { texto: "Salir"; fs: app.fs; secundario: true; onClick: Qt.quit() }
             }
         }
     }
 
-    // --- Joystick ---
-    Item {
-        id: joy
-        width: Math.min(app.width * 0.5, (app.height - zona.y - zona.height) * 0.85)
-        height: width
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: (zona.y + zona.height) / 2
-        property real kx: 0
-        property real ky: 0
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: "#161c30"
-            border.color: "#2f3a5c"
-            border.width: 3
-        }
-        Repeater {
-            model: [[0, -1], [0, 1], [-1, 0], [1, 0]]
-            Text {
-                text: "▲"
-                rotation: modelData[0] === 1 ? 90 : modelData[0] === -1 ? -90 : modelData[1] === 1 ? 180 : 0
-                color: "#3d4a72"
-                font.pixelSize: joy.width * 0.1
-                x: joy.width / 2 - width / 2 + modelData[0] * joy.width * 0.38
-                y: joy.height / 2 - height / 2 + modelData[1] * joy.height * 0.38
-            }
-        }
-        Rectangle {
-            width: joy.width * 0.42
-            height: width
-            radius: width / 2
-            color: ma.pressed ? "#7CFF6B" : "#4a5a8c"
-            x: joy.width / 2 - width / 2 + joy.kx
-            y: joy.height / 2 - height / 2 + joy.ky
+    // Botón reutilizable (no usa ids de afuera: recibe todo por propiedades)
+    component Boton: Rectangle {
+        id: b
+        property string texto: ""
+        property bool secundario: false
+        property real fs: 16
+        signal click()
+        width: parent ? parent.width : 200
+        height: fs * 3
+        radius: fs * 0.6
+        color: secundario ? (mab.pressed ? "#2a3150" : "#1c2338") : (mab.pressed ? "#3a64d6" : "#4c7dff")
+        Text {
+            anchors.centerIn: parent
+            text: b.texto
+            color: "white"
+            font.pixelSize: b.fs * 1.05
+            font.bold: true
         }
         MouseArea {
-            id: ma
+            id: mab
             anchors.fill: parent
-            function mover(m) {
-                let dx = m.x - joy.width / 2
-                let dy = m.y - joy.height / 2
-                let r = joy.width * 0.3
-                let d = Math.sqrt(dx * dx + dy * dy)
-                if (d > r) { dx = dx * r / d; dy = dy * r / d }
-                joy.kx = dx
-                joy.ky = dy
-                if (d < joy.width * 0.08) return
-                if (Math.abs(dx) > Math.abs(dy)) app.pedirDireccion(dx > 0 ? 1 : -1, 0)
-                else app.pedirDireccion(0, dy > 0 ? 1 : -1)
-            }
-            onPressed: (m) => mover(m)
-            onPositionChanged: (m) => mover(m)
-            onReleased: { joy.kx = 0; joy.ky = 0 }
+            onClicked: b.click()
         }
     }
 }
