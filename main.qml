@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick3D
+import QtCore
 import swe 1.0
 
 // Zool 3D para Runik (Qt 6).
@@ -15,6 +16,7 @@ Window {
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
     title: "Zool 3D"
+    onClosing: if (etapaActual !== "ok") marcar("ok")
 
     property bool retrato: height > width
     property real fs: Math.max(12, Math.min(width, height) * 0.03)
@@ -89,8 +91,73 @@ Window {
     property int ihSel: cbi >= 0 && cJson.pc && cJson.pc['c' + cbi] ? cJson.pc['c' + cbi].ih : -1
 
     // Giro animado de la rueda al cargar una carta (como zool3d)
-    property real rotRueda: 0
-    Behavior on rotRueda { NumberAnimation { duration: 2000; easing.type: Easing.InOutQuad } }
+    // (se gira el nodo "rueda" completo: es mucho más liviano que recalcular cada pieza)
+    property real giroRueda: 0
+    NumberAnimation { id: animGiro; target: app; property: "giroRueda"; duration: 2000; easing.type: Easing.InOutQuad; to: 0 }
+
+    // ---------- Diagnóstico: si Runik se cierra, la próxima vez se sabe en qué paso fue ----------
+    Settings {
+        id: diag
+        location: StandardPaths.writableLocation(StandardPaths.AppDataLocation) + "/runik_ejemplo_diag.ini"
+        property string etapa: ""
+        property string saltear: ""
+    }
+    property string avisoDiag: ""
+    property string etapaActual: ""
+    property bool verTierra: false
+    property bool verBanda: false
+    property bool verCasas: false
+    property bool verCuerpos: false
+    readonly property var etapasEscena: ["tierra", "banda", "casas", "cuerpos"]
+    function marcar(e) { etapaActual = e; diag.etapa = e; try { diag.sync() } catch (x) {} }
+    function salteado(e) { return ("," + diag.saltear + ",").indexOf("," + e + ",") >= 0 }
+    function nombreEtapa(e) {
+        let n = { "swe:casas": "cálculo de casas", "escena:tierra": "dibujo de la Tierra", "escena:banda": "dibujo de la banda de signos",
+                  "escena:casas": "dibujo de las casas", "escena:cuerpos": "dibujo de los cuerpos" }
+        if (n[e]) return n[e]
+        if (e.indexOf("swe:") === 0) return "cálculo de " + e.substring(4)
+        return e
+    }
+    function iniciar() {
+        if (diag.etapa !== "" && diag.etapa !== "ok") {
+            if (!salteado(diag.etapa)) diag.saltear = diag.saltear ? diag.saltear + "," + diag.etapa : diag.etapa
+            avisoDiag = "La vez anterior Runik se cerró en: «" + nombreEtapa(diag.etapa) + "». Lo desactivé para que la app funcione."
+        } else if (diag.saltear !== "") {
+            avisoDiag = "Pasos desactivados por cierres anteriores: " + diag.saltear.split(",").map(nombreEtapa).join(", ") + "."
+        }
+        ahora()
+        cargar()
+        pasoEscena.k = 0
+        pasoEscena.start()
+    }
+    function reintentarTodo() {
+        diag.saltear = ""
+        marcar("")
+        avisoDiag = ""
+        verTierra = false; verBanda = false; verCasas = false; verCuerpos = false
+        cargar()
+        pasoEscena.k = 0
+        pasoEscena.start()
+    }
+    // Arma la escena de a una parte por vez, anotando cada paso
+    Timer {
+        id: pasoEscena
+        interval: 1200
+        repeat: true
+        property int k: 0
+        onTriggered: {
+            if (k >= app.etapasEscena.length) { app.marcar("ok"); stop(); return }
+            let e = app.etapasEscena[k]
+            if (!app.salteado("escena:" + e)) {
+                app.marcar("escena:" + e)
+                if (e === "tierra") app.verTierra = true
+                else if (e === "banda") app.verBanda = true
+                else if (e === "casas") app.verCasas = true
+                else app.verCuerpos = true
+            }
+            k++
+        }
+    }
 
     // ---------- Cámara ----------
     property string modo: "frente"    // frente · giro · cuerpo · libre
@@ -109,7 +176,8 @@ Window {
     function norm(g) { g = g % 360; return g < 0 ? g + 360 : g }
     function tx(g) { return g + "︎" }
     // Longitud eclíptica → ángulo en la rueda: Ascendente a la izquierda, sentido antihorario
-    function ang(lam) { return 180 + lam - rotRueda }
+    function ang(lam) { return 180 + lam - asc }
+    function escena(v) { return rueda.mapPositionToScene(v) }
     function pol(lam, r, z) {
         let a = ang(lam) * Math.PI / 180
         return Qt.vector3d(Math.cos(a) * r, Math.sin(a) * r, z)
@@ -136,12 +204,17 @@ Window {
         let u = new Date(Date.UTC(a, m - 1, dd, h, min) - gmtLocal * 3600000)
         let ua = u.getUTCFullYear(), um = u.getUTCMonth() + 1, ud = u.getUTCDate(), uh = u.getUTCHours(), umin = u.getUTCMinutes()
 
+        if (salteado("swe:casas")) return null
+        marcar("swe:casas")
         let j = JSON.parse(swe.getHousesPos(ua, um, ud, uh, umin, 0, la, lo, Math.round(al), hs))
         if (!j.ph) return null
         j.pc = {}
         let aHousesPos = getJsonPhToArray(j.ph)
         for (let i = 0; i < aIndexSweBodies.length; i++) {
             let jb = {}
+            let et = "swe:" + aBodies[i]
+            if (i === 10 || salteado(et)) { jb.nom = aBodies[i]; j.pc['c' + i] = jb; continue }
+            marcar(et)
             try { jb = JSON.parse(swe.getBodiePosJson(aIndexSweBodies[i], ua, um, ud, uh, umin, 0, lo, la, al)) } catch (e) { jb = {} }
             jb.nom = aBodies[i]
             if (jb.gdec !== undefined) jb.ih = getHouseIndexFromArrayDegs(jb.gdec, aHousesPos) + 1
@@ -190,7 +263,10 @@ Window {
         cuerpos = L
         cbi = -1
         cai = -1
-        rotRueda = asc            // la rueda gira hasta dejar el Ascendente a la izquierda
+        // La rueda arranca con Aries a la izquierda y gira hasta dejar el Ascendente ahí
+        animGiro.stop()
+        giroRueda = asc
+        animGiro.start()
         listo = true
     }
 
@@ -218,7 +294,7 @@ Window {
         return pol(b.gdec, elegido ? v.r - 60 : v.r, v.z + (elegido ? 160 : 0))
     }
 
-    Component.onCompleted: { ahora(); cargar() }
+    Component.onCompleted: iniciar()
 
     // Parpadeo del grado elegido (blanco → rojo → amarillo, como zool3d)
     Timer {
@@ -234,7 +310,7 @@ Window {
         repeat: true
         onTriggered: {
             let pos, obj, up
-            let a = app.ang(app.gdecSel) * Math.PI / 180
+            let a = (app.ang(app.gdecSel) + app.giroRueda) * Math.PI / 180
             let u = Qt.vector3d(Math.cos(a), Math.sin(a), 0)
             let n = Qt.vector3d(0, 0, 1)
             if (app.modo === "frente") {
@@ -243,7 +319,7 @@ Window {
                 // Detrás del centro, inclinada, mirando hacia lo elegido (como cameraGiro de zool3d)
                 pos = u.times(-1550 * app.zoom).plus(n.times(950 * app.zoom)); obj = u.times(450); up = n
             } else if (app.modo === "cuerpo") {
-                let p = app.cbi >= 0 ? app.posCuerpo(app.cbi) : u.times(app.d)
+                let p = app.cbi >= 0 ? app.escena(app.posCuerpo(app.cbi)) : u.times(app.d)
                 pos = p.plus(n.times(520 * app.zoom)).minus(u.times(420 * app.zoom)); obj = p; up = n
             } else {   // libre
                 const r = Math.PI / 180
@@ -291,6 +367,7 @@ Window {
 
         // ---- La Tierra en el centro ----
         Model {
+            visible: app.verTierra
             source: "#Sphere"
             scale: Qt.vector3d(2, 2, 2)
             property real rotTierra: 0
@@ -299,27 +376,39 @@ Window {
             materials: PrincipledMaterial { baseColorMap: Texture { source: "imgs/mundo.jpg" }; roughness: 0.6 }
         }
 
-        // ---- Banda zodiacal: 360 bloques de 1° (cilindro hueco sólido) ----
+        // ===== Rueda: todo lo que gira junto =====
+        Node {
+        id: rueda
+        eulerRotation.z: app.giroRueda
+
+        // ---- Banda zodiacal: 72 bloques de 5° (cilindro hueco sólido) ----
         Repeater3D {
-            model: app.listo ? 360 : 0
+            model: app.listo && app.verBanda ? 72 : 0
             delegate: Model {
-                id: bloque
-                property bool sel: (app.cbi >= 0 || app.cai >= 0) && index === Math.floor(app.norm(app.gdecSel))
                 source: "#Cube"
-                position: app.pol(index + 0.5, app.d, 0)
-                eulerRotation.z: app.ang(index + 0.5)
-                scale: Qt.vector3d(app.anchoBanda / 100, 2 * Math.PI * (app.d + app.anchoBanda / 2) / 360 * 1.03 / 100,
-                                   (sel ? app.profBanda * 3 : app.profBanda) / 100)
+                position: app.pol(index * 5 + 2.5, app.d, 0)
+                eulerRotation.z: app.ang(index * 5 + 2.5)
+                scale: Qt.vector3d(app.anchoBanda / 100, 2 * (app.d + app.anchoBanda / 2) * Math.sin(2.5 * Math.PI / 180) * 1.03 / 100, app.profBanda / 100)
                 materials: PrincipledMaterial {
-                    baseColor: bloque.sel ? app.colorParpadeo : app.coloresSigno[Math.floor(index / 30) % 4]
+                    baseColor: app.coloresSigno[Math.floor(index / 6) % 4]
                     roughness: 0.45
                     metalness: 0.1
                 }
             }
         }
+        // Grado elegido: sobresale y parpadea (blanco → rojo → amarillo)
+        Model {
+            visible: app.listo && app.verBanda && (app.cbi >= 0 || app.cai >= 0)
+            property real g: Math.floor(app.norm(app.gdecSel)) + 0.5
+            source: "#Cube"
+            position: app.pol(g, app.d, 0)
+            eulerRotation.z: app.ang(g)
+            scale: Qt.vector3d(app.anchoBanda * 1.02 / 100, 2 * Math.PI * (app.d + app.anchoBanda / 2) / 360 / 100, app.profBanda * 3 / 100)
+            materials: PrincipledMaterial { baseColor: app.colorParpadeo; lighting: PrincipledMaterial.NoLighting }
+        }
         // Separadores entre signos
         Repeater3D {
-            model: app.listo ? 12 : 0
+            model: app.listo && app.verBanda ? 12 : 0
             delegate: Model {
                 source: "#Cube"
                 position: app.pol(index * 30, app.d, 0)
@@ -330,7 +419,7 @@ Window {
         }
         // Glifos de los signos (disco blanco con el glifo de zool3d)
         Repeater3D {
-            model: app.listo ? 12 : 0
+            model: app.listo && app.verBanda ? 12 : 0
             delegate: Node {
                 position: app.pol(index * 30 + 15, app.d, 0)
                 Model {
@@ -365,7 +454,7 @@ Window {
 
         // ---- Casas: ejes desde el centro y número al final (como ZM3DHouse) ----
         Repeater3D {
-            model: app.listo && app.cusps.length === 12 ? 12 : 0
+            model: app.listo && app.verCasas && app.cusps.length === 12 ? 12 : 0
             delegate: Node {
                 id: casa
                 property real g: app.cusps[index]
@@ -407,7 +496,7 @@ Window {
 
         // ---- Ángulos: ASC, FC, DSC, MC (ejes de color por fuera de la rueda) ----
         Repeater3D {
-            model: app.listo ? 4 : 0
+            model: app.listo && app.verCasas ? 4 : 0
             delegate: Node {
                 id: angN
                 property real g: app.lonAngulo(index)
@@ -431,7 +520,7 @@ Window {
 
         // ---- Cuerpos ----
         Repeater3D {
-            model: app.cuerpos.length
+            model: app.verCuerpos ? app.cuerpos.length : 0
             delegate: Node {
                 id: nc
                 property var cb: app.cuerpos[index]
@@ -508,7 +597,7 @@ Window {
 
         // ---- "Sen": puntero al grado elegido, por fuera de la rueda ----
         Node {
-            visible: app.listo && (app.cbi >= 0 || app.cai >= 0)
+            visible: app.listo && app.verBanda && (app.cbi >= 0 || app.cai >= 0)
             position: app.pol(app.gdecSel, app.d + 95, 0)
             eulerRotation.z: app.ang(app.gdecSel) + 90
             Model {
@@ -532,6 +621,8 @@ Window {
                 materials: PrincipledMaterial { baseColor: "white" }
             }
         }
+
+        }   // fin de la rueda
 
         // Gestos: tocar un cuerpo = elegirlo · arrastrar = girar · pellizcar = zoom
         PinchArea {
@@ -583,7 +674,7 @@ Window {
                 property var cb: modelData
                 property var v: app.vis[cb.i]
                 property bool sel: app.cbi === cb.i
-                property vector3d p: { app.camTick; return vista.mapFrom3DScene(app.posCuerpo(cb.i).plus(Qt.vector3d(0, 0, 60 * v.s))) }
+                property vector3d p: { app.camTick; return vista.mapFrom3DScene(app.escena(app.posCuerpo(cb.i).plus(Qt.vector3d(0, 0, 60 * v.s)))) }
                 visible: p.z > 0 && p.x > -50 && p.x < app.width + 50 && p.y > -50 && p.y < app.height + 50
                 x: p.x
                 y: p.y
@@ -613,7 +704,7 @@ Window {
         Repeater {
             model: app.listo ? 4 : 0
             delegate: Item {
-                property vector3d p: { app.camTick; return vista.mapFrom3DScene(app.pol(app.lonAngulo(index), app.d + 540, 0)) }
+                property vector3d p: { app.camTick; return vista.mapFrom3DScene(app.escena(app.pol(app.lonAngulo(index), app.d + 540, 0))) }
                 visible: p.z > 0
                 x: p.x
                 y: p.y
@@ -731,6 +822,37 @@ Window {
                 color: "#ff8080"
                 font.pixelSize: app.fs * 0.8
             }
+            Text {
+                visible: app.etapaActual !== "ok" && app.etapaActual !== ""
+                width: parent.width
+                text: "Cargando: " + app.nombreEtapa(app.etapaActual) + "…"
+                color: "#8fa0c8"
+                font.pixelSize: app.fs * 0.7
+            }
+            Rectangle {
+                visible: app.avisoDiag !== ""
+                width: parent.width
+                height: filaAviso.height + app.fs * 0.6
+                radius: app.fs * 0.4
+                color: "#e0402010"
+                border.color: "#ffb060"
+                Row {
+                    id: filaAviso
+                    x: app.fs * 0.5
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: app.fs * 0.5
+                    Text {
+                        width: parent.parent.width - btnReint.width - btnCerrarAviso.width - app.fs * 2
+                        wrapMode: Text.WordWrap
+                        text: "⚠ " + app.avisoDiag
+                        color: "#ffd8b0"
+                        font.pixelSize: app.fs * 0.72
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Chip { id: btnReint; fs: app.fsB * 0.85; texto: "Reintentar todo"; onClick: app.reintentarTodo() }
+                    Chip { id: btnCerrarAviso; fs: app.fsB * 0.85; texto: "✕"; onClick: app.avisoDiag = "" }
+                }
+            }
             Flow {
                 width: parent.width
                 spacing: app.fs * 0.4
@@ -743,7 +865,7 @@ Window {
                 Chip { fs: app.fsB; texto: "－"; onClick: app.zoom = Math.min(3, app.zoom * 1.2) }
                 Chip { fs: app.fsB; texto: "＋"; onClick: app.zoom = Math.max(0.3, app.zoom / 1.2) }
                 Chip { fs: app.fsB; texto: "Etiquetas"; activo: app.verEtiquetas; onClick: app.verEtiquetas = !app.verEtiquetas }
-                Chip { fs: app.fsB; texto: "Salir"; onClick: Qt.quit() }
+                Chip { fs: app.fsB; texto: "Salir"; onClick: { if (app.etapaActual !== "ok") app.marcar("ok"); Qt.quit() } }
             }
         }
 
