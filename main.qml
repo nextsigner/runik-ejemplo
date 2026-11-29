@@ -158,7 +158,7 @@ Window {
                     width: parent.width
                     text: "Test de IQ"
                     color: "white"
-                    font.pixelSize: app.fs * 2.2
+                    font.pixelSize: app.fs * 1.8
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -167,7 +167,7 @@ Window {
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
                     color: "#aab4cc"
-                    font.pixelSize: app.fs * 1.1
+                    font.pixelSize: app.fs
                     lineHeight: 1.2
                     text: app.preguntas.length + " preguntas de razonamiento: series, analogías, lógica, problemas y visión espacial.\n\n"
                           + "Tenés " + (app.tiempoTotal / 60) + " minutos. Podés saltear preguntas, pero cuentan como incorrectas.\n\n"
@@ -189,14 +189,14 @@ Window {
                         width: parent.width / 2
                         text: "Pregunta " + (app.actual + 1) + " de " + app.preguntas.length
                         color: "#aab4cc"
-                        font.pixelSize: app.fs
+                        font.pixelSize: app.fs * 0.8
                     }
                     Text {
                         width: parent.width / 2
                         horizontalAlignment: Text.AlignRight
                         text: "⏱ " + app.reloj(app.segundos)
                         color: app.segundos < 60 ? "#ff4d6d" : "#7CFF6B"
-                        font.pixelSize: app.fs
+                        font.pixelSize: app.fs * 0.8
                         font.bold: true
                     }
                 }
@@ -215,7 +215,7 @@ Window {
                 Text {
                     text: app.q ? app.q.t.toUpperCase() : ""
                     color: "#c49bff"
-                    font.pixelSize: app.fs * 0.9
+                    font.pixelSize: app.fs * 0.75
                     font.bold: true
                 }
                 Text {
@@ -223,7 +223,7 @@ Window {
                     wrapMode: Text.WordWrap
                     text: app.q ? app.q.p : ""
                     color: "white"
-                    font.pixelSize: app.fs * 1.35
+                    font.pixelSize: app.fs * 1.15
                     font.bold: true
                     lineHeight: 1.2
                 }
@@ -248,7 +248,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             wrapMode: Text.WordWrap
                             color: "white"
-                            font.pixelSize: app.fs * 1.2
+                            font.pixelSize: app.fs
                             text: app.q ? app.q.o[op.idxReal] : ""
                         }
                         MouseArea {
@@ -293,7 +293,7 @@ Window {
                     horizontalAlignment: Text.AlignHCenter
                     text: app.iq
                     color: "#c49bff"
-                    font.pixelSize: app.fs * 4.5
+                    font.pixelSize: app.fs * 3
                     font.bold: true
                 }
                 Text {
@@ -341,7 +341,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             wrapMode: Text.WordWrap
                             color: "#d6ddf0"
-                            font.pixelSize: app.fs
+                            font.pixelSize: app.fs * 0.85
                             textFormat: Text.StyledText
                             text: (parent.bien ? "✔ " : "✘ ") + "<b>" + app.preguntas[index].p.replace(/\n/g, " ") + "</b><br>"
                                   + "Respuesta: " + app.preguntas[index].o[0] + ". " + app.preguntas[index].e
@@ -362,14 +362,14 @@ Window {
         property real fs: 12
         signal click()
         width: parent ? parent.width : 200
-        height: fs * 3.4
+        height: fs * 3
         radius: fs * 0.7
         color: secundario ? (mab.pressed ? "#2a3150" : "#1c2338") : (mab.pressed ? "#7a44d6" : "#9b5cff")
         Text {
             anchors.centerIn: parent
             text: b.texto
             color: "white"
-            font.pixelSize: b.fs * 1.25
+            font.pixelSize: b.fs * 1.05
             font.bold: true
         }
         MouseArea {
