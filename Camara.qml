@@ -12,6 +12,14 @@ Item {
     property bool usarFrontal: true
     property string errorCam: ""
 
+    // TalkBack (objeto que agrega Runik; si no existe, no pasa nada)
+    function decir(t) {
+        if (t !== "" && typeof accesibilidad !== "undefined") accesibilidad.anunciar(t)
+    }
+    onUsarFrontalChanged: decir(usarFrontal ? "Cámara frontal" : "Cámara trasera")
+    onEspejoChanged: decir(espejo ? "Espejo activado" : "Espejo desactivado")
+    Component.onCompleted: decir("Cámara frontal")
+
     // ---------- Permiso ----------
     // 1 = concedido. Si Permiso.qml no carga (sin QtCore), se intenta igual.
     property int permiso: lPerm.status === Loader.Ready ? lPerm.item.estado
@@ -74,6 +82,7 @@ Item {
         border.color: "#6070a0"
         Text {
             id: txtMsj
+            onTextChanged: r.decir(text)
             anchors.centerIn: parent
             width: parent.width - r.fs * 2
             horizontalAlignment: Text.AlignHCenter
@@ -129,7 +138,12 @@ Item {
         radius: height / 2
         color: ma.pressed ? "#c03a4060" : "#a02a3050"
         border.color: "#6070a0"
-        Text { id: t; anchors.centerIn: parent; text: b.texto; color: "white"; font.pixelSize: b.fs * 0.8 }
+        // TalkBack: lo lee como botón y el doble toque llama a click()
+        Accessible.role: Accessible.Button
+        Accessible.name: b.texto
+        Accessible.focusable: true
+        Accessible.onPressAction: b.click()
+        Text { id: t; anchors.centerIn: parent; text: b.texto; color: "white"; font.pixelSize: b.fs * 0.8; Accessible.ignored: true }
         MouseArea { id: ma; anchors.fill: parent; onClicked: b.click() }
     }
 }
