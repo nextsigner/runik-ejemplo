@@ -111,10 +111,11 @@ Item {
         onErrorOccurred: function(error, errorString) {
             r.errorCam = (errorString !== "" ? errorString : "Error de cámara") + " (código " + error + ")"
             console.log("Error de cámara: " + r.errorCam)
+            r.evento("error: " + r.errorCam)
             // Un reintento automático: a veces la cámara sigue ocupada un instante.
             if (r.reintentos < 1) { r.reintentos++; r.abrir() }
         }
-        onActiveChanged: if (active) r.errorCam = ""
+        onActiveChanged: { if (active) r.errorCam = ""; r.evento("cámara activa=" + active) }
     }
 
     CaptureSession {
@@ -157,17 +158,66 @@ Item {
     onRedondoChanged: { decir(redondo ? "Forma redonda" : "Forma rectangular"); tamanio(marco.width); actualizarAutoPip() }
     Component.onDestruction: if (typeof ventana !== "undefined") ventana.autoPiP(false)
 
-    // Mantener la cámara encendida al pasar a la ventanita o al volver.
+    // Mantener la cámara viva al pasar a la ventanita o al volver:
+    // se apaga y se vuelve a encender (reinicio), porque Android/Qt pueden pausarla.
+    function nombreEstado(st) {
+        if (st === Qt.ApplicationActive) return "activa"
+        if (st === Qt.ApplicationInactive) return "inactiva"
+        if (st === Qt.ApplicationHidden) return "oculta"
+        if (st === Qt.ApplicationSuspended) return "suspendida"
+        return "?" + st
+    }
+    function reiniciarCamara(motivo) {
+        // Solo si la cámara ya se abrió alguna vez y no hay otra apertura en curso
+        if (r.permiso !== 1 || !cam.cameraDevice || tAbrir.running || r.paso !== "encendida") return
+        evento("reinicio por " + motivo)
+        cam.active = false
+        tReactivar.restart()
+    }
     Timer {
         id: tReactivar
-        interval: 500
+        interval: 350
         onTriggered: {
             let enFrente = Qt.application.state === Qt.ApplicationActive
-            if (!cam.active && r.permiso === 1 && (enFrente || r.enPip)) cam.active = true
+            if (!cam.active && r.permiso === 1 && (enFrente || r.enPip)) {
+                cam.active = true
+                r.evento("cámara encendida (activa=" + cam.active + ")")
+            }
         }
     }
-    Connections { target: Qt.application; function onStateChanged() { tReactivar.restart() } }
-    onEnPipChanged: tReactivar.restart()
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            r.evento("estado app " + r.nombreEstado(Qt.application.state))
+            if (r.enPip || Qt.application.state === Qt.ApplicationActive) r.reiniciarCamara("estado")
+        }
+    }
+    onEnPipChanged: { evento(enPip ? "entró a la ventanita" : "salió de la ventanita"); reiniciarCamara("ventanita") }
+
+    // ---------- Registro y pulso (para diagnosticar la ventanita) ----------
+    property var eventos: []
+    function evento(t) {
+        let d = new Date()
+        let e = r.eventos.slice(-11)
+        e.push(Qt.formatTime(d, "hh:mm:ss") + " " + t)
+        r.eventos = e
+    }
+    property int pulso: 0          // sube cada medio segundo si la app sigue dibujando
+    property int cuadros: 0        // cuadros que llegan de la cámara
+    property int cuadrosSeg: 0
+    property int cuadrosAnt: 0
+    property bool verPulso: true
+    Timer {
+        interval: 500; running: true; repeat: true
+        onTriggered: {
+            r.pulso++
+            if (r.pulso % 2 === 0) { r.cuadrosSeg = r.cuadros - r.cuadrosAnt; r.cuadrosAnt = r.cuadros }
+        }
+    }
+    Connections {
+        target: vo.videoSink
+        function onVideoFrameChanged() { r.cuadros++ }
+    }
 
     // Fondo cuando el visor flota dentro de la app
     Rectangle {
@@ -241,6 +291,18 @@ Item {
             border.color: "#d0ffffff"
             border.width: 2
             radius: lMascara.status === Loader.Ready ? width / 2 : r.fs * 0.4
+        }
+
+        // Pulso: si el número avanza, la app sigue dibujando; "cuadros/s" son los de la cámara.
+        Text {
+            visible: r.verPulso && (r.enPip || r.verDiag)
+            x: 4; y: 4
+            text: "♥" + r.pulso + "  " + r.cuadrosSeg + " c/s  "
+                  + r.nombreEstado(Qt.application.state)
+            color: "yellow"
+            style: Text.Outline; styleColor: "black"
+            font.pixelSize: Math.max(10, visor.height * 0.07)
+            Accessible.ignored: true
         }
 
         DragHandler {
@@ -355,6 +417,9 @@ Item {
                 L.push("Visor: " + (r.flotante ? "flotante" : "completo") + (r.enPip ? " (imagen en imagen)" : "")
                        + "  Ventana Android: " + r.pipAncho + "x" + r.pipAlto
                        + "  Visor: " + Math.round(visor.x) + "," + Math.round(visor.y) + " " + Math.round(visor.width) + "x" + Math.round(visor.height))
+                L.push("Pulso: " + r.pulso + "  Cuadros: " + r.cuadros + " (" + r.cuadrosSeg + "/s)")
+                L.push("Eventos:")
+                for (let k = 0; k < r.eventos.length; k++) L.push("  " + r.eventos[k])
                 return L.join("\n")
             }
         }
