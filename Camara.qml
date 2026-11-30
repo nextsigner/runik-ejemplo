@@ -128,6 +128,10 @@ Item {
     property bool hayPip: typeof ventana !== "undefined" && ventana.pipDisponible
     property bool enPip: typeof ventana !== "undefined" && ventana.pip
     property bool completo: !flotante || enPip
+    // Tamaño real de la ventanita (Runik lo informa en ventana.ancho / ventana.alto)
+    property int pipAncho: (typeof ventana !== "undefined" && ventana.ancho) ? ventana.ancho : 0
+    property int pipAlto: (typeof ventana !== "undefined" && ventana.alto) ? ventana.alto : 0
+    property bool pipOk: enPip && pipAncho > 0 && pipAlto > 0
 
     // Cambia el tamaño del visor flotante sin que se salga de la pantalla.
     function tamanio(w) {
@@ -197,10 +201,12 @@ Item {
 
     Item {
         id: visor
+        // En la ventanita, Android muestra solo la esquina inferior izquierda de la
+        // ventana de Qt (si Qt no la achica): el visor se pone justo ahí.
         x: r.completo ? 0 : marco.x
-        y: r.completo ? 0 : marco.y
-        width: r.completo ? r.width : marco.width
-        height: r.completo ? r.height : marco.height
+        y: r.pipOk ? Math.max(0, r.height - r.pipAlto) : (r.completo ? 0 : marco.y)
+        width: r.pipOk ? Math.min(r.width, r.pipAncho) : (r.completo ? r.width : marco.width)
+        height: r.pipOk ? Math.min(r.height, r.pipAlto) : (r.completo ? r.height : marco.height)
         Accessible.role: Accessible.Graphic
         Accessible.name: r.completo ? "Vista de la cámara" : "Visor flotante de la cámara"
 
@@ -346,7 +352,9 @@ Item {
                        + " izq " + Math.round(sa.left) + " der " + Math.round(sa.right))
                 L.push("Botones: x " + Math.round(barra.x) + " y " + Math.round(barra.y)
                        + " ancho " + Math.round(barra.width) + " alto " + Math.round(barra.height))
-                L.push("Visor: " + (r.flotante ? "flotante" : "completo") + (r.enPip ? " (imagen en imagen)" : ""))
+                L.push("Visor: " + (r.flotante ? "flotante" : "completo") + (r.enPip ? " (imagen en imagen)" : "")
+                       + "  Ventana Android: " + r.pipAncho + "x" + r.pipAlto
+                       + "  Visor: " + Math.round(visor.x) + "," + Math.round(visor.y) + " " + Math.round(visor.width) + "x" + Math.round(visor.height))
                 return L.join("\n")
             }
         }
