@@ -42,7 +42,7 @@ Item {
     property string paso: "inicio"
     property string formato: ""
     property bool verDiag: false
-    property string version: "7 (pulso y eventos)"   // para saber qué versión bajó Runik
+    property string version: "8 (acercar y alejar)"   // para saber qué versión bajó Runik
 
     // Muestra el diagnóstico y lo copia al portapapeles de Runik para pegarlo en el chat.
     function copiarDiag() {
@@ -116,7 +116,14 @@ Item {
             // Un reintento automático: a veces la cámara sigue ocupada un instante.
             if (r.reintentos < 1) { r.reintentos++; r.abrir() }
         }
-        onActiveChanged: { if (active) r.errorCam = ""; r.evento("cámara activa=" + active) }
+        onActiveChanged: {
+            if (active) {
+                r.errorCam = ""
+                // Volver a aplicar el acercamiento (al cambiar de cámara o reiniciarla)
+                if (r.zoomCamara) zoomFactor = Math.min(maximumZoomFactor, Math.max(1, r.zoom))
+            }
+            r.evento("cámara activa=" + active)
+        }
     }
 
     CaptureSession {
@@ -130,6 +137,17 @@ Item {
     property bool hayPip: typeof ventana !== "undefined" && ventana.pipDisponible
     property bool enPip: typeof ventana !== "undefined" && ventana.pip
     property bool completo: !flotante || enPip
+
+    // ---------- Acercar / alejar ----------
+    // zoom > 1 acerca; zoom < 1 aleja (se ve más de la imagen, con bordes).
+    property real zoom: 1.0
+    property bool zoomCamara: cam.maximumZoomFactor > 1.01     // la cámara tiene zoom propio
+    property real zoomDigital: (zoomCamara && zoom >= 1) ? 1.0 : zoom
+    onZoomChanged: {
+        if (zoomCamara) cam.zoomFactor = Math.min(cam.maximumZoomFactor, Math.max(1, zoom))
+    }
+    function acercar() { zoom = Math.min(4, Math.round(zoom * 125) / 100); decir("Acercar, " + zoom.toFixed(1) + " veces") }
+    function alejar()  { zoom = Math.max(0.5, Math.round(zoom / 1.25 * 100) / 100); decir("Alejar, " + zoom.toFixed(1) + " veces") }
     // Tamaño real de la ventanita (Runik lo informa en ventana.ancho / ventana.alto)
     property int pipAncho: (typeof ventana !== "undefined" && ventana.ancho) ? ventana.ancho : 0
     property int pipAlto: (typeof ventana !== "undefined" && ventana.alto) ? ventana.alto : 0
@@ -271,6 +289,9 @@ Item {
                 id: vo
                 anchors.fill: parent
                 fillMode: VideoOutput.PreserveAspectCrop
+                // Acercamiento digital (si la cámara no tiene zoom propio, o para alejar < 1)
+                scale: r.zoomDigital
+                Behavior on scale { NumberAnimation { duration: 150 } }
                 transform: Scale {
                     origin.x: vo.width / 2
                     xScale: (r.espejo && r.usarFrontal) ? -1 : 1
@@ -292,18 +313,6 @@ Item {
             border.color: "#d0ffffff"
             border.width: 2
             radius: lMascara.status === Loader.Ready ? width / 2 : r.fs * 0.4
-        }
-
-        // Pulso: si el número avanza, la app sigue dibujando; "cuadros/s" son los de la cámara.
-        Text {
-            visible: r.verPulso && (r.enPip || r.verDiag)
-            x: 4; y: 4
-            text: "♥" + r.pulso + "  " + r.cuadrosSeg + " c/s  "
-                  + r.nombreEstado(Qt.application.state)
-            color: "yellow"
-            style: Text.Outline; styleColor: "black"
-            font.pixelSize: Math.max(10, visor.height * 0.07)
-            Accessible.ignored: true
         }
 
         DragHandler {
@@ -330,6 +339,49 @@ Item {
         TapHandler {
             enabled: !r.enPip
             onDoubleTapped: r.flotante = !r.flotante
+        }
+
+        // Botoncitos para acercar / alejar (no se ven en la ventanita:
+        // ahí Android no deja tocar la app; el acercamiento elegido se mantiene)
+        Row {
+            visible: !r.enPip
+            x: lado * 0.3; y: lado * 0.3
+            spacing: lado * 0.3
+            property real lado: Math.max(26, Math.min(visor.width, visor.height) * 0.11)
+            Repeater {
+                model: [{ t: "−", n: "Alejar" }, { t: "+", n: "Acercar" }]
+                Rectangle {
+                    width: parent.lado; height: width; radius: width / 2
+                    color: maZoom.pressed ? "#e0ffffff" : "#90000000"
+                    border.color: "#e0ffffff"; border.width: 1.5
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.n
+                    Accessible.focusable: true
+                    Accessible.onPressAction: modelData.n === "Acercar" ? r.acercar() : r.alejar()
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.t
+                        color: maZoom.pressed ? "black" : "white"
+                        font.pixelSize: parent.width * 0.7
+                        font.bold: true
+                        Accessible.ignored: true
+                    }
+                    MouseArea {
+                        id: maZoom
+                        anchors.fill: parent
+                        onClicked: modelData.n === "Acercar" ? r.acercar() : r.alejar()
+                    }
+                }
+            }
+            Text {
+                visible: Math.abs(r.zoom - 1) > 0.01
+                anchors.verticalCenter: parent.verticalCenter
+                text: r.zoom.toFixed(1) + "×"
+                color: "white"
+                style: Text.Outline; styleColor: "black"
+                font.pixelSize: parent.lado * 0.5
+                Accessible.ignored: true
+            }
         }
 
         // Esquina para cambiar el tamaño
@@ -419,6 +471,7 @@ Item {
                 L.push("Visor: " + (r.flotante ? "flotante" : "completo") + (r.enPip ? " (imagen en imagen)" : "")
                        + "  Ventana Android: " + r.pipAncho + "x" + r.pipAlto
                        + "  Visor: " + Math.round(visor.x) + "," + Math.round(visor.y) + " " + Math.round(visor.width) + "x" + Math.round(visor.height))
+                L.push("Zoom: " + r.zoom.toFixed(2) + (r.zoomCamara ? " (de la cámara, máx " + cam.maximumZoomFactor.toFixed(1) + ")" : " (digital)"))
                 L.push("Pulso: " + r.pulso + "  Cuadros: " + r.cuadros + " (" + r.cuadrosSeg + "/s)")
                 L.push("Eventos:")
                 for (let k = 0; k < r.eventos.length; k++) L.push("  " + r.eventos[k])
