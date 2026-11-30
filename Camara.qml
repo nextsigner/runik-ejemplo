@@ -1,0 +1,135 @@
+import QtQuick
+import QtMultimedia
+
+// Muestra la cámara frontal (la que te mira) a pantalla completa.
+
+Item {
+    id: r
+    anchors.fill: parent
+
+    property real fs: 16
+    property bool espejo: true      // como un espejo: tu derecha queda a la derecha
+    property bool usarFrontal: true
+    property string errorCam: ""
+
+    // ---------- Permiso ----------
+    // 1 = concedido. Si Permiso.qml no carga (sin QtCore), se intenta igual.
+    property int permiso: lPerm.status === Loader.Ready ? lPerm.item.estado
+                        : (lPerm.status === Loader.Error ? 1 : 0)
+
+    Loader { id: lPerm; source: "Permiso.qml" }
+
+    // ---------- Elegir cámara ----------
+    MediaDevices { id: md }
+
+    function buscarCamara(frontal) {
+        let L = md.videoInputs
+        let pos = frontal ? CameraDevice.FrontFace : CameraDevice.BackFace
+        for (let i = 0; i < L.length; i++) {
+            if (L[i].position === pos) return L[i]
+        }
+        return null
+    }
+
+    property var dispositivo: {
+        md.videoInputs   // para que se recalcule si cambia la lista
+        let d = buscarCamara(r.usarFrontal)
+        return d ? d : md.defaultVideoInput
+    }
+    property bool hayFrontal: { md.videoInputs; return buscarCamara(true) !== null }
+
+    Camera {
+        id: cam
+        cameraDevice: r.dispositivo
+        active: r.permiso === 1 && md.videoInputs.length > 0
+        onErrorOccurred: function(error, errorString) {
+            r.errorCam = errorString !== "" ? errorString : ("Error de cámara " + error)
+        }
+        onActiveChanged: if (active) r.errorCam = ""
+    }
+
+    CaptureSession {
+        camera: cam
+        videoOutput: vo
+    }
+
+    VideoOutput {
+        id: vo
+        anchors.fill: parent
+        fillMode: VideoOutput.PreserveAspectCrop
+        transform: Scale {
+            origin.x: vo.width / 2
+            xScale: (r.espejo && r.usarFrontal) ? -1 : 1
+        }
+    }
+
+    // ---------- Mensajes ----------
+    Rectangle {
+        visible: txtMsj.text !== ""
+        anchors.centerIn: parent
+        width: Math.min(parent.width * 0.85, txtMsj.implicitWidth + r.fs * 2)
+        height: txtMsj.paintedHeight + r.fs * 2
+        radius: r.fs * 0.5
+        color: "#c0101018"
+        border.color: "#6070a0"
+        Text {
+            id: txtMsj
+            anchors.centerIn: parent
+            width: parent.width - r.fs * 2
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: "white"
+            font.pixelSize: r.fs * 0.85
+            text: {
+                if (r.permiso === 2) return "Runik no tiene permiso para usar la cámara.\nActivalo en Ajustes → Apps → Runik → Permisos."
+                if (r.permiso === 0) return "Pidiendo permiso para la cámara…"
+                if (md.videoInputs.length === 0) return "No se encontró ninguna cámara."
+                if (r.errorCam !== "") return "⚠ " + r.errorCam
+                if (r.usarFrontal && !r.hayFrontal) return "No hay cámara frontal, se muestra la disponible."
+                return ""
+            }
+        }
+    }
+
+    // ---------- Botones ----------
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: r.fs * 1.2
+        spacing: r.fs * 0.6
+
+        Boton {
+            fs: r.fs
+            texto: r.usarFrontal ? "Cámara trasera" : "Cámara frontal"
+            visible: md.videoInputs.length > 1
+            onClick: r.usarFrontal = !r.usarFrontal
+        }
+        Boton {
+            fs: r.fs
+            texto: r.espejo ? "Espejo: sí" : "Espejo: no"
+            visible: r.usarFrontal
+            onClick: r.espejo = !r.espejo
+        }
+        Boton {
+            fs: r.fs
+            texto: "Permiso"
+            visible: r.permiso === 2 && lPerm.status === Loader.Ready
+            onClick: lPerm.item.pedir()
+        }
+        Boton { fs: r.fs; texto: "Salir"; onClick: Qt.quit() }
+    }
+
+    component Boton: Rectangle {
+        id: b
+        property string texto: ""
+        property real fs: 16
+        signal click()
+        width: t.implicitWidth + fs * 1.4
+        height: fs * 2.4
+        radius: height / 2
+        color: ma.pressed ? "#c03a4060" : "#a02a3050"
+        border.color: "#6070a0"
+        Text { id: t; anchors.centerIn: parent; text: b.texto; color: "white"; font.pixelSize: b.fs * 0.8 }
+        MouseArea { id: ma; anchors.fill: parent; onClicked: b.click() }
+    }
+}

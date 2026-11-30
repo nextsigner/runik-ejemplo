@@ -1,7 +1,7 @@
 import QtQuick
 
 // Lanzador mínimo (solo QtQuick, para que nunca falle).
-// Carga Carta.qml. Si esa carga falla, Runik ya no se cierra:
+// Carga Camara.qml. Si esa carga falla, Runik no se cierra:
 // el error de QML se muestra acá y se puede copiar.
 
 Window {
@@ -10,12 +10,12 @@ Window {
     width: Qt.platform.os === 'android' ? Screen.width : 1280
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
-    title: "Zool 3D"
+    title: "Cámara frontal"
 
     property string errorCarga: ""
     property bool verLog: false
     property real fs: Math.max(12, Math.min(width, height) * 0.03)
-    property var carta: null
+    property var app: null
 
     function mensajes() {
         try {
@@ -31,22 +31,22 @@ Window {
 
     function cargar() {
         errorCarga = ""
-        if (carta) { carta.destroy(); carta = null }
-        let c = Qt.createComponent("Carta.qml")
+        if (app) { app.destroy(); app = null }
+        let c = Qt.createComponent("Camara.qml")
         if (c.status === Component.Error) {
-            errorCarga = "Error al compilar Carta.qml:\n\n" + c.errorString()
+            errorCarga = "Error al compilar Camara.qml:\n\n" + c.errorString()
             return
         }
         if (c.status !== Component.Ready) {
-            errorCarga = "Carta.qml no quedó lista (estado " + c.status + ")"
+            errorCarga = "Camara.qml no quedó lista (estado " + c.status + ")"
             return
         }
-        let o = c.createObject(contenedor)
+        let o = c.createObject(contenedor, { fs: Qt.binding(function() { return w.fs }) })
         if (!o) {
-            errorCarga = "Error al crear Carta.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
+            errorCarga = "Error al crear Camara.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
             return
         }
-        carta = o
+        app = o
     }
 
     Item {
