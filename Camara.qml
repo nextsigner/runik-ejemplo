@@ -42,6 +42,18 @@ Item {
     property string paso: "inicio"
     property string formato: ""
     property bool verDiag: false
+
+    // Muestra el diagnóstico y lo copia al portapapeles de Runik para pegarlo en el chat.
+    function copiarDiag() {
+        r.verDiag = true
+        let ok = false
+        try { clipboard.setText(txtDiag.text); ok = true } catch (e) { console.log("Portapapeles: " + e) }
+        r.avisoCopia = ok ? "Diagnóstico copiado" : "No se pudo copiar"
+        decir(r.avisoCopia)
+        tAviso.restart()
+    }
+    property string avisoCopia: ""
+    Timer { id: tAviso; interval: 2500; onTriggered: r.avisoCopia = "" }
     property string nombreCam: cam.cameraDevice ? cam.cameraDevice.description : ""
 
     // Elige un formato de video moderado (hasta 1280x720) que la cámara soporte.
@@ -306,7 +318,7 @@ Item {
         x: r.fs * 0.5
         y: r.SafeArea.margins.top + r.fs * 0.5
         width: Math.min(parent.width - r.fs, txtDiag.implicitWidth + r.fs)
-        height: txtDiag.implicitHeight + r.fs
+        height: txtDiag.implicitHeight + r.fs + (r.avisoCopia !== "" ? r.fs : 0)
         radius: r.fs * 0.3
         color: "#b0000000"
         Text {
@@ -326,8 +338,26 @@ Item {
                 for (let i = 0; i < V.length; i++)
                     L.push("  " + V[i].description + " (pos " + V[i].position + ")")
                 if (r.errorCam !== "") L.push("Error: " + r.errorCam)
+                let sa = r.SafeArea.margins
+                L.push("App: " + Math.round(r.width) + "x" + Math.round(r.height)
+                       + "  Pantalla: " + Screen.width + "x" + Screen.height
+                       + "  Orientación: " + Screen.orientation)
+                L.push("Área segura: arr " + Math.round(sa.top) + " abj " + Math.round(sa.bottom)
+                       + " izq " + Math.round(sa.left) + " der " + Math.round(sa.right))
+                L.push("Botones: x " + Math.round(barra.x) + " y " + Math.round(barra.y)
+                       + " ancho " + Math.round(barra.width) + " alto " + Math.round(barra.height))
+                L.push("Visor: " + (r.flotante ? "flotante" : "completo") + (r.enPip ? " (imagen en imagen)" : ""))
                 return L.join("\n")
             }
+        }
+        Text {
+            visible: r.avisoCopia !== ""
+            anchors.top: txtDiag.bottom
+            x: r.fs * 0.5
+            text: "✓ " + r.avisoCopia + " (tocar el panel para cerrarlo)"
+            color: "white"
+            font.pixelSize: r.fs * 0.55
+            Accessible.ignored: true
         }
         MouseArea { anchors.fill: parent; onClicked: r.verDiag = false }
     }
@@ -336,12 +366,14 @@ Item {
     Flow {
         id: barra
         visible: !r.enPip
-        x: r.fs * 0.5
+        // Ancho visible: lo menor entre la app y la pantalla, menos los bordes seguros
+        property real anchoVisible: Math.min(r.width, Screen.width) - r.SafeArea.margins.left - r.SafeArea.margins.right
+        width: anchoVisible * 0.92
+        x: r.SafeArea.margins.left + (anchoVisible - width) / 2
         anchors.bottom: parent.bottom
         // SafeArea: que la barra de navegación de Android no tape los botones
         anchors.bottomMargin: r.SafeArea.margins.bottom + r.fs * 1.2
-        width: parent.width - r.fs
-        spacing: r.fs * 0.6
+        spacing: r.fs * 0.5
 
         Boton {
             fs: r.fs
@@ -386,7 +418,7 @@ Item {
             visible: r.permiso === 2 && lPerm.status === Loader.Ready
             onClick: lPerm.item.pedir()
         }
-        Boton { fs: r.fs; texto: "Diag."; visible: !r.verDiag; onClick: r.verDiag = true }
+        Boton { fs: r.fs; texto: "Diag."; onClick: r.copiarDiag() }
         Boton { fs: r.fs; texto: "Salir"; onClick: Qt.quit() }
     }
 
