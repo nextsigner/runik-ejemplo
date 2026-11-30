@@ -41,7 +41,7 @@ Item {
     property int reintentos: 0
     property string paso: "inicio"
     property string formato: ""
-    property bool verDiag: true
+    property bool verDiag: false
     property string nombreCam: cam.cameraDevice ? cam.cameraDevice.description : ""
 
     // Elige un formato de video moderado (hasta 1280x720) que la cámara soporte.
@@ -110,19 +110,170 @@ Item {
         videoOutput: vo
     }
 
-    VideoOutput {
-        id: vo
+    // ---------- Visor: pantalla completa o flotante ----------
+    property bool flotante: false
+    property bool redondo: false
+    property bool hayPip: typeof ventana !== "undefined" && ventana.pipDisponible
+    property bool enPip: typeof ventana !== "undefined" && ventana.pip
+    property bool completo: !flotante || enPip
+
+    // Cambia el tamaño del visor flotante sin que se salga de la pantalla.
+    function tamanio(w) {
+        let maxW = Math.min(r.width - r.fs, r.redondo ? r.height - r.fs : (r.height - r.fs) * 3 / 4)
+        marco.width = Math.max(r.fs * 5, Math.min(w, maxW))
+        marco.x = Math.max(0, Math.min(marco.x, r.width - marco.width))
+        marco.y = Math.max(0, Math.min(marco.y, r.height - marco.height))
+    }
+
+    // Ventanita sobre otras apps (imagen en imagen de Android, lo agrega Runik).
+    function pedirPip() {
+        if (r.hayPip) ventana.entrarPiP(r.redondo ? 1 : 3, r.redondo ? 1 : 4)
+    }
+    // Con el visor flotante, al tocar Inicio Runik pasa sola a la ventanita.
+    function actualizarAutoPip() {
+        if (typeof ventana !== "undefined") ventana.autoPiP(r.flotante, r.redondo ? 1 : 3, r.redondo ? 1 : 4)
+    }
+    onFlotanteChanged: {
+        decir(flotante ? "Visor flotante" : "Pantalla completa")
+        if (flotante) tamanio(marco.width)
+        actualizarAutoPip()
+    }
+    onRedondoChanged: { decir(redondo ? "Forma redonda" : "Forma rectangular"); tamanio(marco.width); actualizarAutoPip() }
+    Component.onDestruction: if (typeof ventana !== "undefined") ventana.autoPiP(false)
+
+    // Mantener la cámara encendida al pasar a la ventanita o al volver.
+    Timer {
+        id: tReactivar
+        interval: 500
+        onTriggered: {
+            let enFrente = Qt.application.state === Qt.ApplicationActive
+            if (!cam.active && r.permiso === 1 && (enFrente || r.enPip)) cam.active = true
+        }
+    }
+    Connections { target: Qt.application; function onStateChanged() { tReactivar.restart() } }
+    onEnPipChanged: tReactivar.restart()
+
+    // Fondo cuando el visor flota dentro de la app
+    Rectangle {
         anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectCrop
-        transform: Scale {
-            origin.x: vo.width / 2
-            xScale: (r.espejo && r.usarFrontal) ? -1 : 1
+        visible: !r.completo
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#1a2238" }
+            GradientStop { position: 1; color: "#06080f" }
+        }
+        Text {
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: "Arrastrá el visor para moverlo.\nPellizcá o usá la esquina para cambiar el tamaño.\nDoble toque: pantalla completa."
+            color: "#506080"
+            font.pixelSize: r.fs * 0.7
+            Accessible.ignored: true
+        }
+    }
+
+    // Lugar y tamaño del visor flotante (lo mueven los gestos)
+    Item {
+        id: marco
+        visible: false
+        width: Math.min(r.width, r.height) * 0.45
+        height: r.redondo ? width : width * 4 / 3
+        x: r.width - width - r.fs
+        y: r.SafeArea.margins.top + r.fs * 3
+    }
+
+    Item {
+        id: visor
+        x: r.completo ? 0 : marco.x
+        y: r.completo ? 0 : marco.y
+        width: r.completo ? r.width : marco.width
+        height: r.completo ? r.height : marco.height
+        Accessible.role: Accessible.Graphic
+        Accessible.name: r.completo ? "Vista de la cámara" : "Visor flotante de la cámara"
+
+        Item {
+            id: contenido
+            anchors.fill: parent
+            clip: true
+            layer.enabled: lMascara.status === Loader.Ready
+            visible: lMascara.status !== Loader.Ready
+            VideoOutput {
+                id: vo
+                anchors.fill: parent
+                fillMode: VideoOutput.PreserveAspectCrop
+                transform: Scale {
+                    origin.x: vo.width / 2
+                    xScale: (r.espejo && r.usarFrontal) ? -1 : 1
+                }
+            }
+        }
+        // Recorte redondo (QtQuick.Effects). Si no está disponible, queda rectangular.
+        Loader {
+            id: lMascara
+            anchors.fill: parent
+            active: r.redondo && !r.completo
+            source: "Mascara.qml"
+            onLoaded: item.fuente = contenido
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: !r.completo
+            color: "transparent"
+            border.color: "#d0ffffff"
+            border.width: 2
+            radius: lMascara.status === Loader.Ready ? width / 2 : r.fs * 0.4
+        }
+
+        DragHandler {
+            id: arrastre
+            enabled: !r.completo
+            target: marco
+            xAxis.minimum: 0
+            xAxis.maximum: r.width - marco.width
+            yAxis.minimum: 0
+            yAxis.maximum: r.height - marco.height
+        }
+        PinchHandler {
+            enabled: !r.completo
+            target: null
+            property real w0: 0
+            onActiveChanged: if (active) w0 = marco.width
+            onActiveScaleChanged: if (active) r.tamanio(w0 * activeScale)
+        }
+        WheelHandler {
+            enabled: !r.completo
+            target: null
+            onWheel: function(ev) { r.tamanio(marco.width * (ev.angleDelta.y > 0 ? 1.1 : 0.9)) }
+        }
+        TapHandler {
+            enabled: !r.enPip
+            onDoubleTapped: r.flotante = !r.flotante
+        }
+
+        // Esquina para cambiar el tamaño
+        Rectangle {
+            visible: !r.completo
+            width: r.fs * 2; height: width; radius: width / 2
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.rightMargin: -width * 0.2
+            anchors.bottomMargin: -width * 0.2
+            color: "#e0ffffff"
+            Accessible.ignored: true
+            Text { anchors.centerIn: parent; text: "⤡"; font.pixelSize: r.fs * 1.1; color: "#203050" }
+            DragHandler {
+                target: null
+                property real w0: 0
+                onActiveChanged: if (active) w0 = marco.width
+                onTranslationChanged: if (active) r.tamanio(w0 + Math.max(translation.x, translation.y * (r.redondo ? 1 : 0.75)))
+            }
         }
     }
 
     // ---------- Mensajes ----------
     Rectangle {
-        visible: txtMsj.text !== ""
+        visible: txtMsj.text !== "" && !r.enPip
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.85, txtMsj.implicitWidth + r.fs * 2)
         height: txtMsj.paintedHeight + r.fs * 2
@@ -151,7 +302,7 @@ Item {
 
     // ---------- Diagnóstico (tocar para ocultar) ----------
     Rectangle {
-        visible: r.verDiag
+        visible: r.verDiag && !r.enPip
         x: r.fs * 0.5
         y: r.SafeArea.margins.top + r.fs * 0.5
         width: Math.min(parent.width - r.fs, txtDiag.implicitWidth + r.fs)
@@ -184,6 +335,7 @@ Item {
     // ---------- Botones ----------
     Flow {
         id: barra
+        visible: !r.enPip
         x: r.fs * 0.5
         anchors.bottom: parent.bottom
         // SafeArea: que la barra de navegación de Android no tape los botones
@@ -191,6 +343,25 @@ Item {
         width: parent.width - r.fs
         spacing: r.fs * 0.6
 
+        Boton {
+            fs: r.fs
+            texto: r.flotante ? "Pantalla completa" : "Flotante"
+            onClick: r.flotante = !r.flotante
+        }
+        Boton { fs: r.fs; texto: "Achicar"; visible: r.flotante; onClick: r.tamanio(marco.width * 0.8) }
+        Boton { fs: r.fs; texto: "Agrandar"; visible: r.flotante; onClick: r.tamanio(marco.width * 1.25) }
+        Boton {
+            fs: r.fs
+            texto: r.redondo ? "Forma: redonda" : "Forma: rectangular"
+            visible: r.flotante
+            onClick: r.redondo = !r.redondo
+        }
+        Boton {
+            fs: r.fs
+            texto: "Sobre otras apps"
+            visible: r.hayPip
+            onClick: r.pedirPip()
+        }
         Boton {
             fs: r.fs
             texto: r.usarFrontal ? "Cámara trasera" : "Cámara frontal"

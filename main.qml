@@ -114,7 +114,7 @@ Window {
 
     // Botoncito para ver el registro aunque la app haya cargado
     Rectangle {
-        visible: w.errorCarga === "" && !w.verLog
+        visible: w.errorCarga === "" && !w.verLog && !(typeof ventana !== "undefined" && ventana.pip)
         z: 999
         width: w.fs * 2.2; height: width; radius: width / 2
         anchors.right: parent.right
