@@ -1,12 +1,21 @@
 import QtQuick
 
-// Prueba de TalkBack para Runik.
-// Solo usa QtQuick. Los controles de QtQuick.Controls están aparte
-// (ControlesQt.qml) y se cargan con un Loader: si ese módulo falta,
-// el resto de la prueba sigue funcionando.
+// Prueba de accesibilidad para Runik.
 //
-// Cada componente lleva un número para poder decir fácilmente
-// "el 4 no lo detecta", "el 7 no se activa con doble toque", etc.
+// MODO EXPLORACIÓN (hecho por la app, sin TalkBack):
+//   Al apoyar y arrastrar un dedo, o al pasar el puntero del mouse, la app
+//   dice en voz alta qué hay debajo y de qué tipo es ("Botón, Sumar uno").
+//   Doble toque (o doble clic) activa el elemento.
+//   La voz es accesibilidad.decir() de Runik (TextToSpeech de Android).
+//
+// Con TalkBack prendido, el modo exploración arranca apagado: TalkBack ya
+// hace lo mismo con su propia exploración táctil.
+//
+// Para que el explorador encuentre un elemento, el elemento tiene que tener
+//   property string voz: "Tipo, nombre, estado"
+// y si se puede activar:
+//   function activar() { ... }
+// Un Text sin "voz" se lee igual, como "Texto: ...".
 
 Item {
     id: r
@@ -20,18 +29,66 @@ Item {
     property string ultimo: "Todavía no activaste nada"
     property var opciones: ["Rojo", "Verde", "Azul"]
 
+    readonly property bool hayRunik: typeof accesibilidad !== "undefined"
+    readonly property bool hayTalkback: hayRunik && accesibilidad.talkback
+    readonly property bool hayVoz: hayRunik && typeof accesibilidad.decir === "function"
+    property bool explorar: !hayTalkback
+    property string dicho: ""
+
     readonly property color cFondo: "#f5f5f0"
     readonly property color cTexto: "#1a1a1a"
     readonly property color cSuave: "#555555"
     readonly property color cAzul: "#1e4fd8"
     readonly property color cBorde: "#9aa0aa"
 
-    // Muestra el aviso en pantalla y además lo hace decir a TalkBack
-    // (Accessible.announce existe desde Qt 6.8).
+    // ---------- Voz ----------
+
+    // Habla por el mejor medio disponible
+    function hablar(t) {
+        dicho = t
+        console.log("Voz: " + t)
+        if (hayTalkback) { accesibilidad.anunciar(t); return }   // TalkBack lo lee
+        if (hayVoz) { accesibilidad.decir(t); return }            // voz propia de Runik
+        try { Accessible.announce(t) } catch (e) {}               // Qt 6.8+ (solo con lector de pantalla)
+    }
+
+    // Aviso de una acción: se muestra en el recuadro 3 y se dice
     function avisar(t) {
         ultimo = t
-        try { Accessible.announce(t) } catch (e) { console.log("announce no disponible: " + e) }
-        console.log("Aviso: " + t)
+        hablar(t)
+    }
+
+    // ---------- Explorador ----------
+
+    function tieneVoz(it) { return typeof it.voz === "string" && it.voz !== "" }
+    function esTexto(it) { return typeof it.text === "string" && it.text !== "" && typeof it.wrapMode !== "undefined" }
+
+    // Elemento que está debajo del punto (x, y) de r
+    function itemEn(x, y) {
+        let it = flick.contentItem
+        let p = it.mapFromItem(r, x, y)
+        let conVoz = null, texto = null
+        while (it) {
+            if (tieneVoz(it)) conVoz = it
+            else if (!conVoz && esTexto(it)) texto = it
+            let c = it.childAt(p.x, p.y)
+            if (!c) break
+            p = c.mapFromItem(it, p.x, p.y)
+            it = c
+        }
+        return conVoz ? conVoz : texto
+    }
+
+    function describir(it) {
+        if (!it) return ""
+        if (tieneVoz(it)) return it.voz
+        return "Texto: " + it.text
+    }
+
+    function activarItem(it) {
+        if (!it) { hablar("Acá no hay nada"); return }
+        if (typeof it.activar === "function") it.activar()
+        else hablar(describir(it) + ". No se puede activar")
     }
 
     function cambiarVolumen(d) {
@@ -53,8 +110,10 @@ Item {
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: col.implicitHeight + r.SafeArea.margins.top + r.SafeArea.margins.bottom + r.fs * 4
+        contentHeight: col.implicitHeight + r.SafeArea.margins.top + r.SafeArea.margins.bottom + r.fs * 6
         clip: true
+        interactive: !r.explorar
+        onContentYChanged: explorador.marcar()
 
         Column {
             id: col
@@ -65,23 +124,47 @@ Item {
 
             // 1. Título
             Text {
+                property string voz: "Título: Prueba de accesibilidad"
                 width: col.width
                 wrapMode: Text.WordWrap
-                text: "Prueba de TalkBack"
+                text: "Prueba de accesibilidad"
                 color: r.cTexto
                 font.pixelSize: r.fs * 1.6
                 font.bold: true
                 Accessible.role: Accessible.StaticText
-                Accessible.name: "Prueba de TalkBack. Título"
+                Accessible.name: "Prueba de accesibilidad. Título"
             }
 
-            // 2. Texto común, SIN propiedades de accesibilidad
+            // Interruptor del modo exploración
+            BotonA {
+                fs: r.fs
+                width: col.width
+                texto: r.explorar ? "Modo exploración: activado" : "Modo exploración: desactivado"
+                ayuda: "Con el modo exploración, la app dice qué hay debajo del dedo o del mouse"
+                color: r.explorar ? "#1f7a45" : "#6b6b6b"
+                onActivado: {
+                    r.explorar = !r.explorar
+                    r.avisar(r.explorar ? "Modo exploración activado. Pasá un dedo por la pantalla para escuchar qué hay. Tocá dos veces para activar."
+                                        : "Modo exploración desactivado. Los toques vuelven a funcionar normalmente.")
+                }
+            }
+
+            // 2. Texto común, SIN propiedades de accesibilidad ni voz
             Text {
                 width: col.width
                 wrapMode: Text.WordWrap
-                text: "2. Este es un texto común, sin ninguna propiedad de accesibilidad. Deslizá a la derecha para pasar al siguiente elemento y tocá dos veces para activarlo."
+                text: "2. Con el modo exploración, apoyá un dedo y arrastralo por la pantalla, o pasá el mouse: se dice qué hay debajo. Tocá dos veces sobre un elemento para activarlo. Para bajar, dejá el dedo en el borde de abajo de la pantalla; para subir, en el borde de arriba."
                 color: r.cTexto
                 font.pixelSize: r.fs * 0.9
+            }
+
+            Text {
+                visible: !r.hayVoz
+                width: col.width
+                wrapMode: Text.WordWrap
+                text: "Esta versión de Runik no tiene voz propia (accesibilidad.decir). Actualizá Runik para escuchar el modo exploración; mientras tanto, lo que se diría aparece abajo."
+                color: "#b00020"
+                font.pixelSize: r.fs * 0.85
             }
 
             BotonA {
@@ -93,6 +176,7 @@ Item {
 
             // 3. Estado: muestra lo último que pasó
             Rectangle {
+                property string voz: "Recuadro de estado. Último aviso: " + r.ultimo + ". Contador: " + r.cuenta
                 width: col.width
                 height: txtEstado.implicitHeight + r.fs * 1.2
                 radius: r.fs * 0.4
@@ -121,7 +205,7 @@ Item {
                 onActivado: { r.cuenta++; r.avisar("Contador en " + r.cuenta) }
             }
 
-            // 5. Botón propio SIN accesibilidad (control para comparar)
+            // 5. Botón propio SIN accesibilidad ni voz (control para comparar)
             Rectangle {
                 width: Math.max(t5.implicitWidth + r.fs * 2, r.fs * 8)
                 height: r.fs * 3.4
@@ -144,12 +228,13 @@ Item {
             // 6. Interruptor propio (casilla)
             Rectangle {
                 id: interruptor
+                property string voz: "Interruptor, Luz, " + (r.luz ? "encendida" : "apagada")
+                function activar() { r.luz = !r.luz; r.avisar(r.luz ? "Luz encendida" : "Luz apagada") }
                 width: col.width
                 height: r.fs * 3.4
                 radius: r.fs * 0.5
                 color: "white"
                 border.color: r.cBorde
-                function cambiar() { r.luz = !r.luz; r.avisar(r.luz ? "Luz encendida" : "Luz apagada") }
                 Text {
                     anchors.left: parent.left; anchors.leftMargin: r.fs
                     anchors.verticalCenter: parent.verticalCenter
@@ -171,20 +256,25 @@ Item {
                         Behavior on x { NumberAnimation { duration: 120 } }
                     }
                 }
-                MouseArea { anchors.fill: parent; onClicked: interruptor.cambiar() }
+                MouseArea { anchors.fill: parent; onClicked: interruptor.activar() }
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Luz"
                 Accessible.description: "Interruptor. Tocá dos veces para encender o apagar"
                 Accessible.checkable: true
                 Accessible.checked: r.luz
                 Accessible.focusable: true
-                Accessible.onPressAction: interruptor.cambiar()
-                Accessible.onToggleAction: interruptor.cambiar()
+                Accessible.onPressAction: interruptor.activar()
+                Accessible.onToggleAction: interruptor.activar()
             }
 
             // 7. Control deslizante propio
             Rectangle {
                 id: barra
+                property string voz: "Control deslizante, Volumen " + r.volumen + " de 10. Tocá dos veces para subirlo"
+                function activar() {
+                    if (r.volumen >= 10) { r.volumen = 0; r.avisar("Volumen 0 de 10") }
+                    else r.cambiarVolumen(1)
+                }
                 width: col.width
                 height: r.fs * 4.2
                 radius: r.fs * 0.5
@@ -247,13 +337,14 @@ Item {
                     id: op
                     required property int index
                     required property string modelData
+                    property string voz: "Opción " + (index + 1) + " de " + r.opciones.length + ", " + modelData + (r.opcion === index ? ", elegida" : ", sin elegir")
+                    function activar() { r.opcion = index; r.avisar("Elegiste " + modelData) }
                     width: col.width
                     height: r.fs * 3
                     radius: r.fs * 0.5
                     color: "white"
                     border.color: r.opcion === index ? r.cAzul : r.cBorde
                     border.width: r.opcion === index ? 3 : 1
-                    function elegir() { r.opcion = index; r.avisar("Elegiste " + modelData) }
                     Rectangle {
                         anchors.left: parent.left; anchors.leftMargin: r.fs
                         anchors.verticalCenter: parent.verticalCenter
@@ -271,14 +362,14 @@ Item {
                         font.pixelSize: r.fs
                         Accessible.ignored: true
                     }
-                    MouseArea { anchors.fill: parent; onClicked: op.elegir() }
+                    MouseArea { anchors.fill: parent; onClicked: op.activar() }
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: op.modelData
                     Accessible.description: "Opción " + (op.index + 1) + " de " + r.opciones.length
                     Accessible.checkable: true
                     Accessible.checked: r.opcion === op.index
                     Accessible.focusable: true
-                    Accessible.onPressAction: op.elegir()
+                    Accessible.onPressAction: op.activar()
                 }
             }
 
@@ -286,13 +377,14 @@ Item {
             Row {
                 spacing: r.fs
                 Rectangle {
+                    property string voz: "Imagen: dibujo de un sol amarillo"
                     width: r.fs * 3.4; height: width; radius: width / 2
                     color: "#ffcc22"
                     border.color: "#e09a00"; border.width: 3
                     Accessible.role: Accessible.Graphic
                     Accessible.name: "9. Dibujo de un sol amarillo"
                 }
-                // Este cuadrado es solo adorno: TalkBack NO debería leerlo
+                // Este cuadrado es solo adorno: no se debería leer
                 Rectangle {
                     width: r.fs * 3.4; height: width
                     color: "#d0d6e0"
@@ -309,6 +401,9 @@ Item {
                 Accessible.ignored: true
             }
             Rectangle {
+                id: cajaNombre
+                property string voz: "Campo de texto, Tu nombre, " + (nombre.text === "" ? "vacío" : nombre.text) + ". Tocá dos veces para escribir"
+                function activar() { nombre.forceActiveFocus(); Qt.inputMethod.show(); r.hablar("Escribiendo en Tu nombre") }
                 width: col.width
                 height: r.fs * 3
                 radius: r.fs * 0.4
@@ -356,7 +451,7 @@ Item {
             Loader {
                 id: controles
                 width: col.width
-                height: item ? item.implicitHeight : (errorTxt.visible ? errorTxt.implicitHeight : 0)
+                height: item ? item.implicitHeight : 0
                 source: "ControlesQt.qml"
                 onLoaded: {
                     item.fs = Qt.binding(function() { return r.fs })
@@ -390,6 +485,102 @@ Item {
         }
     }
 
+    // ---------- Capa del modo exploración ----------
+    // Tapa toda la pantalla mientras el modo está activo: los toques no
+    // activan nada, solo hacen hablar. Doble toque activa.
+    MouseArea {
+        id: explorador
+        anchors.fill: parent
+        z: 50
+        enabled: r.explorar
+        visible: r.explorar
+        hoverEnabled: true
+        property var actual: null   // elemento bajo el dedo / puntero
+        property var foco: null     // último elemento que se dijo
+        property real px: 0
+        property real py: 0
+
+        function tocar(mx, my) {
+            px = mx; py = my
+            let it = r.itemEn(mx, my)
+            if (it === actual) return
+            actual = it
+            if (it) { foco = it; r.hablar(r.describir(it)) }
+            marcar()
+        }
+        function marcar() {
+            if (!foco || !r.explorar) { marco.visible = false; return }
+            let p = foco.mapToItem(r, 0, 0)
+            marco.x = p.x - 4; marco.y = p.y - 4
+            marco.width = foco.width + 8; marco.height = foco.height + 8
+            marco.visible = true
+        }
+
+        onPressed: (m) => { actual = null; tocar(m.x, m.y) }   // cada toque nuevo vuelve a leer
+        onPositionChanged: (m) => tocar(m.x, m.y)
+        onExited: actual = null
+        onDoubleClicked: (m) => {
+            let it = r.itemEn(m.x, m.y)
+            r.activarItem(it ? it : foco)   // en un lugar vacío: activa el último que se dijo
+        }
+        onEnabledChanged: marcar()
+
+        // Dejar el dedo cerca del borde de arriba o de abajo desplaza la pantalla
+        Timer {
+            interval: 50
+            repeat: true
+            running: explorador.pressed
+            onTriggered: {
+                let borde = r.height * 0.1
+                let paso = 0
+                if (explorador.py > r.height - borde - r.SafeArea.margins.bottom) paso = r.fs * 0.6
+                else if (explorador.py < borde + r.SafeArea.margins.top) paso = -r.fs * 0.6
+                if (paso === 0) return
+                let max = Math.max(0, flick.contentHeight - flick.height)
+                let y = Math.max(0, Math.min(max, flick.contentY + paso))
+                if (y === flick.contentY) return
+                flick.contentY = y
+                explorador.tocar(explorador.px, explorador.py)
+            }
+        }
+    }
+
+    // Marco alrededor del último elemento que se dijo
+    Rectangle {
+        id: marco
+        z: 51
+        visible: false
+        color: "transparent"
+        border.color: "#ff8800"
+        border.width: 4
+        radius: 6
+    }
+
+    // Lo último que se dijo (sirve para ver qué se habría dicho si no hay voz)
+    Rectangle {
+        z: 52
+        visible: r.explorar && r.dicho !== ""
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: r.SafeArea.margins.bottom + r.fs * 3
+        anchors.leftMargin: r.fs; anchors.rightMargin: r.fs * 3
+        height: tDicho.implicitHeight + r.fs
+        radius: r.fs * 0.4
+        color: "#e0202020"
+        Accessible.ignored: true
+        Text {
+            id: tDicho
+            x: r.fs * 0.5; y: r.fs * 0.5
+            width: parent.width - r.fs
+            wrapMode: Text.WordWrap
+            text: "🔊 " + r.dicho
+            color: "white"
+            font.pixelSize: r.fs * 0.8
+            Accessible.ignored: true
+        }
+    }
+
     // ---------- Componentes ----------
 
     // Botón hecho a mano, accesible
@@ -398,14 +589,19 @@ Item {
         property string texto: ""
         property string ayuda: ""
         property real fs: 16
+        property string voz: "Botón, " + b.texto
         signal activado()
+        function activar() { b.activado() }
         width: Math.max(tb.implicitWidth + b.fs * 2, b.fs * 8)
         height: b.fs * 3.4
         radius: b.fs * 0.5
-        color: mab.pressed ? "#163aa3" : "#1e4fd8"
+        color: "#1e4fd8"
+        opacity: mab.pressed ? 0.8 : 1
         Text {
             id: tb
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, b.width - b.fs)
+            elide: Text.ElideRight
             text: b.texto
             color: "white"
             font.pixelSize: b.fs
@@ -424,6 +620,7 @@ Item {
         id: ti
         property string texto: ""
         property real fs: 16
+        property string voz: "Sección: " + ti.texto
         topPadding: ti.fs * 0.6
         spacing: ti.fs * 0.3
         Rectangle { width: parent.width; height: 2; color: "#9aa0aa"; Accessible.ignored: true }

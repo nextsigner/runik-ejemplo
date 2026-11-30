@@ -1,6 +1,19 @@
-# Prueba de TalkBack para Runik
+# Prueba de accesibilidad para Runik
 
-App QML (Qt 6) para comprobar qué componentes detecta **TalkBack** de Android cuando corren dentro de [Runik](https://github.com/nextsigner/runik).
+App QML (Qt 6) para probar la accesibilidad de las apps que corren dentro de [Runik](https://github.com/nextsigner/runik): con **TalkBack** de Android y con un **modo exploración** propio de la app.
+
+## Modo exploración (sin TalkBack)
+Botón verde arriba de todo. Con el modo activado:
+- **Apoyá un dedo y arrastralo**, o **pasá el puntero del mouse**: la app dice en voz alta qué hay debajo y de qué tipo es ("Botón, Sumar uno", "Interruptor, Luz, apagada"). En un lugar vacío no dice nada. Un marco naranja muestra el elemento.
+- **Doble toque** (o doble clic) sobre el elemento: lo activa. En un lugar vacío activa el último que se dijo.
+- Para desplazarte, dejá el dedo cerca del **borde de abajo** o **de arriba**.
+- Abajo aparece un cartel con lo último que se dijo.
+
+La voz es `accesibilidad.decir()`, que se agregó a Runik (usa el TextToSpeech de Android, no depende de TalkBack). **Hace falta compilar Runik con ese cambio**; si no, la app muestra un aviso en rojo y el cartel con el texto.
+
+Con TalkBack prendido, el modo arranca apagado, porque TalkBack ya hace su propia exploración táctil.
+
+Para que un elemento lo encuentre el explorador, se le pone `property string voz: "Tipo, nombre, estado"` y, si se puede activar, `function activar()`. Un `Text` sin `voz` se lee como "Texto: …".
 
 Cada componente tiene un número, para poder anotar fácilmente qué anda y qué no ("el 5 no se lee", "el 7 no cambia al deslizar", etc.).
 

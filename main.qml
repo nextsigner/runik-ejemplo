@@ -10,7 +10,7 @@ Window {
     width: Qt.platform.os === 'android' ? Screen.width : 1280
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
-    title: "Prueba de TalkBack"
+    title: "Prueba de accesibilidad"
 
     property string errorCarga: ""
     property bool verLog: false
