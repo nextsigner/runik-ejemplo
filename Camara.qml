@@ -42,6 +42,7 @@ Item {
     property string paso: "inicio"
     property string formato: ""
     property bool verDiag: false
+    property string version: "7 (pulso y eventos)"   // para saber qué versión bajó Runik
 
     // Muestra el diagnóstico y lo copia al portapapeles de Runik para pegarlo en el chat.
     function copiarDiag() {
@@ -397,7 +398,8 @@ Item {
             color: "#a0ffa0"
             font.pixelSize: r.fs * 0.55
             text: {
-                let L = ["Permiso: " + ["sin decidir", "concedido", "denegado"][r.permiso],
+                let L = ["Versión: " + r.version,
+                         "Permiso: " + ["sin decidir", "concedido", "denegado"][r.permiso],
                          "Paso: " + r.paso,
                          "Activa: " + cam.active,
                          "Cámara: " + r.nombreCam + "  " + r.formato]
