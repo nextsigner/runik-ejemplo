@@ -1,7 +1,7 @@
 import QtQuick
 
 // Lanzador mínimo (solo QtQuick, para que nunca falle).
-// Carga Camara.qml. Si esa carga falla, Runik no se cierra:
+// Carga Accesibilidad.qml. Si esa carga falla, Runik no se cierra:
 // el error de QML se muestra acá y se puede copiar.
 
 Window {
@@ -10,7 +10,7 @@ Window {
     width: Qt.platform.os === 'android' ? Screen.width : 1280
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
-    title: "Cámara frontal"
+    title: "Prueba de TalkBack"
 
     property string errorCarga: ""
     property bool verLog: false
@@ -32,18 +32,18 @@ Window {
     function cargar() {
         errorCarga = ""
         if (app) { app.destroy(); app = null }
-        let c = Qt.createComponent("Camara.qml")
+        let c = Qt.createComponent("Accesibilidad.qml")
         if (c.status === Component.Error) {
-            errorCarga = "Error al compilar Camara.qml:\n\n" + c.errorString()
+            errorCarga = "Error al compilar Accesibilidad.qml:\n\n" + c.errorString()
             return
         }
         if (c.status !== Component.Ready) {
-            errorCarga = "Camara.qml no quedó lista (estado " + c.status + ")"
+            errorCarga = "Accesibilidad.qml no quedó lista (estado " + c.status + ")"
             return
         }
         let o = c.createObject(contenedor, { fs: Qt.binding(function() { return w.fs }) })
         if (!o) {
-            errorCarga = "Error al crear Camara.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
+            errorCarga = "Error al crear Accesibilidad.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
             return
         }
         app = o
@@ -123,8 +123,11 @@ Window {
         anchors.bottomMargin: contenedor.SafeArea.margins.bottom + w.fs * 0.4
         color: "#80202840"
         border.color: "#506080"
-        Text { anchors.centerIn: parent; text: "log"; color: "#a0b0d0"; font.pixelSize: w.fs * 0.55 }
+        Text { anchors.centerIn: parent; text: "log"; color: "#a0b0d0"; font.pixelSize: w.fs * 0.55; Accessible.ignored: true }
         MouseArea { anchors.fill: parent; onClicked: w.verLog = true }
+        Accessible.role: Accessible.Button
+        Accessible.name: "Ver registro de mensajes"
+        Accessible.onPressAction: w.verLog = true
     }
 
     component Boton: Rectangle {
@@ -137,7 +140,10 @@ Window {
         radius: height / 2
         color: ma.pressed ? "#3a4060" : "#2a3050"
         border.color: "#6070a0"
-        Text { id: t; anchors.centerIn: parent; text: b.texto; color: "white"; font.pixelSize: b.fs * 0.8 }
+        Text { id: t; anchors.centerIn: parent; text: b.texto; color: "white"; font.pixelSize: b.fs * 0.8; Accessible.ignored: true }
         MouseArea { id: ma; anchors.fill: parent; onClicked: b.click() }
+        Accessible.role: Accessible.Button
+        Accessible.name: b.texto
+        Accessible.onPressAction: b.click()
     }
 }
