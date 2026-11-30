@@ -39,6 +39,9 @@ Item {
 
     property bool hayFrontal: { md.videoInputs; return buscarCamara(true) !== null }
     property int reintentos: 0
+    property string paso: "inicio"
+    property string formato: ""
+    property bool verDiag: true
     property string nombreCam: cam.cameraDevice ? cam.cameraDevice.description : ""
 
     // Elige un formato de video moderado (hasta 1280x720) que la cámara soporte.
@@ -47,7 +50,7 @@ Item {
         let mejor = null
         for (let i = 0; i < F.length; i++) {
             let f = F[i]
-            if (f.pixelFormat === VideoFrameFormat.Format_Invalid) continue
+            if (!f.pixelFormat) continue   // 0 = formato inválido
             let w = f.resolution.width, h = f.resolution.height
             if (w > 1280 || h > 1280) continue
             if (!mejor || w * h > mejor.resolution.width * mejor.resolution.height) mejor = f
@@ -66,14 +69,23 @@ Item {
         id: tAbrir
         interval: 400
         onTriggered: {
-            if (r.permiso !== 1 || md.videoInputs.length === 0) return
-            let d = r.buscarCamara(r.usarFrontal)
-            if (!d) d = md.defaultVideoInput
-            cam.cameraDevice = d
-            let f = r.elegirFormato(d)
-            if (f) cam.cameraFormat = f
-            console.log("Cámara: " + d.description + (f ? " " + f.resolution.width + "x" + f.resolution.height : ""))
-            cam.active = true
+            try {
+                if (r.permiso !== 1) { r.paso = "esperando permiso"; return }
+                if (md.videoInputs.length === 0) { r.paso = "sin cámaras en la lista"; return }
+                let d = r.buscarCamara(r.usarFrontal)
+                if (!d) d = md.defaultVideoInput
+                cam.cameraDevice = d
+                let f = null
+                try { f = r.elegirFormato(d) } catch (e) { console.log("formato: " + e) }
+                if (f) cam.cameraFormat = f
+                r.formato = f ? (f.resolution.width + "x" + f.resolution.height) : "por defecto"
+                r.paso = "encendiendo"
+                cam.active = true
+                r.paso = cam.active ? "encendida" : "no encendió"
+            } catch (e) {
+                r.errorCam = "Error en QML: " + e
+                r.paso = "falló"
+            }
         }
     }
     onPermisoChanged: if (permiso === 1) abrir()
@@ -137,11 +149,46 @@ Item {
         }
     }
 
+    // ---------- Diagnóstico (tocar para ocultar) ----------
+    Rectangle {
+        visible: r.verDiag
+        x: r.fs * 0.5
+        y: r.SafeArea.margins.top + r.fs * 0.5
+        width: Math.min(parent.width - r.fs, txtDiag.implicitWidth + r.fs)
+        height: txtDiag.implicitHeight + r.fs
+        radius: r.fs * 0.3
+        color: "#b0000000"
+        Text {
+            id: txtDiag
+            x: r.fs * 0.5; y: r.fs * 0.5
+            width: Math.min(implicitWidth, r.width - r.fs * 2)
+            wrapMode: Text.WrapAnywhere
+            color: "#a0ffa0"
+            font.pixelSize: r.fs * 0.55
+            text: {
+                let L = ["Permiso: " + ["sin decidir", "concedido", "denegado"][r.permiso],
+                         "Paso: " + r.paso,
+                         "Activa: " + cam.active,
+                         "Cámara: " + r.nombreCam + "  " + r.formato]
+                let V = md.videoInputs
+                L.push("Cámaras: " + V.length)
+                for (let i = 0; i < V.length; i++)
+                    L.push("  " + V[i].description + " (pos " + V[i].position + ")")
+                if (r.errorCam !== "") L.push("Error: " + r.errorCam)
+                return L.join("\n")
+            }
+        }
+        MouseArea { anchors.fill: parent; onClicked: r.verDiag = false }
+    }
+
     // ---------- Botones ----------
-    Row {
-        anchors.horizontalCenter: parent.horizontalCenter
+    Flow {
+        id: barra
+        x: r.fs * 0.5
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: r.fs * 1.2
+        // SafeArea: que la barra de navegación de Android no tape los botones
+        anchors.bottomMargin: r.SafeArea.margins.bottom + r.fs * 1.2
+        width: parent.width - r.fs
         spacing: r.fs * 0.6
 
         Boton {
@@ -168,6 +215,7 @@ Item {
             visible: r.permiso === 2 && lPerm.status === Loader.Ready
             onClick: lPerm.item.pedir()
         }
+        Boton { fs: r.fs; texto: "Diag."; visible: !r.verDiag; onClick: r.verDiag = true }
         Boton { fs: r.fs; texto: "Salir"; onClick: Qt.quit() }
     }
 

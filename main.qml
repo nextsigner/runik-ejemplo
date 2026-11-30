@@ -61,6 +61,8 @@ Window {
         visible: w.errorCarga !== "" || w.verLog
         anchors.fill: parent
         anchors.margins: w.fs
+        anchors.topMargin: contenedor.SafeArea.margins.top + w.fs
+        anchors.bottomMargin: contenedor.SafeArea.margins.bottom + w.fs
         z: 1000
         color: "#f0181010"
         border.color: w.errorCarga !== "" ? "#ff6060" : "#6080ff"
@@ -117,7 +119,8 @@ Window {
         width: w.fs * 2.2; height: width; radius: width / 2
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: w.fs * 0.4
+        anchors.rightMargin: w.fs * 0.4
+        anchors.bottomMargin: contenedor.SafeArea.margins.bottom + w.fs * 0.4
         color: "#80202840"
         border.color: "#506080"
         Text { anchors.centerIn: parent; text: "log"; color: "#a0b0d0"; font.pixelSize: w.fs * 0.55 }
