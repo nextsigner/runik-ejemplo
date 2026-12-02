@@ -1,7 +1,7 @@
 import QtQuick
 
 // Lanzador mínimo (solo QtQuick, para que nunca falle).
-// Carga Accesibilidad.qml. Si esa carga falla, Runik no se cierra:
+// Carga ChatJson.qml. Si esa carga falla, Runik no se cierra:
 // el error de QML se muestra acá y se puede copiar.
 
 Window {
@@ -10,7 +10,7 @@ Window {
     width: Qt.platform.os === 'android' ? Screen.width : 1280
     height: Qt.platform.os === 'android' ? Screen.height : 720
     color: "black"
-    title: "Prueba de accesibilidad"
+    title: "Chat JSON"
 
     property string errorCarga: ""
     property bool verLog: false
@@ -32,18 +32,18 @@ Window {
     function cargar() {
         errorCarga = ""
         if (app) { app.destroy(); app = null }
-        let c = Qt.createComponent("Accesibilidad.qml")
+        let c = Qt.createComponent("ChatJson.qml")
         if (c.status === Component.Error) {
-            errorCarga = "Error al compilar Accesibilidad.qml:\n\n" + c.errorString()
+            errorCarga = "Error al compilar ChatJson.qml:\n\n" + c.errorString()
             return
         }
         if (c.status !== Component.Ready) {
-            errorCarga = "Accesibilidad.qml no quedó lista (estado " + c.status + ")"
+            errorCarga = "ChatJson.qml no quedó lista (estado " + c.status + ")"
             return
         }
         let o = c.createObject(contenedor, { fs: Qt.binding(function() { return w.fs }) })
         if (!o) {
-            errorCarga = "Error al crear Accesibilidad.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
+            errorCarga = "Error al crear ChatJson.qml:\n\n" + c.errorString() + "\n\nMensajes:\n" + mensajes()
             return
         }
         app = o

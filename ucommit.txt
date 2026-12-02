@@ -1,1 +1,1 @@
-Modo exploración: voz al pasar el dedo o el mouse
+Chat JSON: cliente del servidor WebSocket jsonwss
