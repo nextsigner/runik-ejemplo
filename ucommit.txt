@@ -1,1 +1,1 @@
-Chat JSON: cliente del servidor WebSocket jsonwss
+Chat JSON: letra grande en negrita y alto contraste

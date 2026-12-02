@@ -12,13 +12,16 @@ cualquier cliente rebota a todos los de la misma sala, como un chat de JSON.
 
 1. En el servidor: `python3 jsonwss.py` (puerto 8765 por defecto).
 2. En Runik ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
-3. En **Ajustes** poné `ws://IP-DEL-SERVIDOR:8765/general` y tu nombre, y tocá **Conectar**.
+3. En **Ajustes** poné `ws://192.168.1.12:8765/general` (ya viene cargada) y tu nombre, y tocá **Conectar**.
 4. Abrí la misma app en otra ventana de Runik (**Otra ventana**), en otro
    celular o en la PC, con otro nombre: lo que escribe uno aparece en todos.
 
 La dirección y el nombre quedan guardados; la próxima vez se conecta sola.
 
 ## Uso
+
+- Letra grande, en negrita, blanco sobre negro. Para agrandar o achicar todo,
+  cambiar `property real escala: 1.9` al principio de `ChatJson.qml`.
 
 - **Chat**: lo que escribís se manda como
   `{"tipo":"chat","de":"Ricardo","texto":"hola","app":"runik-ejemplo","_id_cliente":3}`.

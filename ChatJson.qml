@@ -18,6 +18,9 @@ Item {
     anchors.fill: parent
 
     property real fs: 16
+    // Tamaño de letra general: subir o bajar este número para agrandar o achicar todo
+    property real escala: 1.9
+    readonly property real f: fs * escala
     property bool quiereConectar: false
     property int clientesEnSala: 0
     property int miId: 0
@@ -28,20 +31,20 @@ Item {
     readonly property bool conectado: ws.status === WebSocket.Open
     readonly property bool hayTalkback: typeof accesibilidad !== "undefined" && accesibilidad.talkback
 
-    readonly property color cFondo: "#10141c"
-    readonly property color cPanel: "#1b2230"
-    readonly property color cTexto: "#eef1f6"
-    readonly property color cSuave: "#93a0b5"
-    readonly property color cMio: "#1f4f8f"
-    readonly property color cOtro: "#2a3344"
-    readonly property color cServidor: "#3a3324"
+    readonly property color cFondo: "#000000"
+    readonly property color cPanel: "#141414"
+    readonly property color cTexto: "#ffffff"
+    readonly property color cSuave: "#e0e0e0"
+    readonly property color cMio: "#0b3d91"
+    readonly property color cOtro: "#262626"
+    readonly property color cServidor: "#000000"
     readonly property color cVerde: "#3ccf7a"
     readonly property color cRojo: "#ff6b6b"
 
     Settings {
         id: cfg
         category: "runik-chat-json"
-        property string url: "ws://192.168.0.10:8765/general"
+        property string url: "ws://192.168.1.12:8765/general"
         property string nombre: ""
         property bool reconectar: true
     }
@@ -172,44 +175,51 @@ Item {
 
     Column {
         id: arriba
-        x: r.fs * 0.6
-        y: r.SafeArea.margins.top + r.fs * 0.5
-        width: r.width - r.fs * 1.2
-        spacing: r.fs * 0.5
+        x: r.f * 0.6
+        y: r.SafeArea.margins.top + r.f * 0.5
+        width: r.width - r.f * 1.2
+        spacing: r.f * 0.5
 
         // Barra de estado
         Rectangle {
             width: parent.width
-            height: r.fs * 2.6
-            radius: r.fs * 0.4
+            height: Math.max(txtEstado.paintedHeight, btnAjustes.height) + r.f * 0.6
+            radius: r.f * 0.4
             color: r.cPanel
-            Row {
+            border.color: "#ffffff"
+            border.width: 1
+            Rectangle {
+                id: luz
+                x: r.f * 0.5
                 anchors.verticalCenter: parent.verticalCenter
-                x: r.fs * 0.6
-                spacing: r.fs * 0.5
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: r.fs * 0.8; height: width; radius: width / 2
-                    color: r.conectado ? r.cVerde : (ws.status === WebSocket.Connecting ? "#f0c040" : r.cRojo)
-                    Accessible.ignored: true
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: r.cTexto
-                    font.pixelSize: r.fs * 0.85
-                    text: r.conectado ? ("Sala '" + r.miSala + "' · " + r.clientesEnSala + (r.clientesEnSala === 1 ? " conectado" : " conectados"))
-                                      : (ws.status === WebSocket.Connecting ? "Conectando…" : "Sin conexión")
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
+                width: r.f * 0.8; height: width; radius: width / 2
+                color: r.conectado ? r.cVerde : (ws.status === WebSocket.Connecting ? "#f0c040" : r.cRojo)
+                Accessible.ignored: true
             }
-            Button {
-                anchors.right: parent.right
-                anchors.rightMargin: r.fs * 0.3
+            Text {
+                id: txtEstado
+                anchors.left: luz.right
+                anchors.leftMargin: r.f * 0.4
+                anchors.right: btnAjustes.left
+                anchors.rightMargin: r.f * 0.4
                 anchors.verticalCenter: parent.verticalCenter
-                height: r.fs * 2.1
-                font.pixelSize: r.fs * 0.75
-                text: r.configAbierta ? "Ocultar ajustes" : "Ajustes"
+                wrapMode: Text.WordWrap
+                color: r.cTexto
+                font.pixelSize: r.f * 0.8
+                font.bold: true
+                text: r.conectado ? ("Sala " + r.miSala + " · " + r.clientesEnSala + (r.clientesEnSala === 1 ? " conectado" : " conectados"))
+                                  : (ws.status === WebSocket.Connecting ? "Conectando…" : "Sin conexión")
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            BotonG {
+                id: btnAjustes
+                anchors.right: parent.right
+                anchors.rightMargin: r.f * 0.3
+                anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: r.f * 0.7
+                font.bold: true
+                text: r.configAbierta ? "Ocultar" : "Ajustes"
                 onClicked: r.configAbierta = !r.configAbierta
                 Accessible.name: r.configAbierta ? "Ocultar ajustes de conexión" : "Mostrar ajustes de conexión"
             }
@@ -219,79 +229,93 @@ Item {
         Rectangle {
             visible: r.configAbierta
             width: parent.width
-            height: colCfg.height + r.fs
-            radius: r.fs * 0.4
+            height: colCfg.height + r.f
+            radius: r.f * 0.4
             color: r.cPanel
+            border.color: "#ffffff"
+            border.width: 1
             Column {
                 id: colCfg
-                x: r.fs * 0.5; y: r.fs * 0.5
-                width: parent.width - r.fs
-                spacing: r.fs * 0.4
-                Text { text: "Servidor (ws://IP:puerto/sala)"; color: r.cSuave; font.pixelSize: r.fs * 0.7 }
-                TextField {
+                x: r.f * 0.5; y: r.f * 0.5
+                width: parent.width - r.f
+                spacing: r.f * 0.4
+                Text { width: parent.width; wrapMode: Text.WordWrap; text: "Servidor (ws://IP:puerto/sala)"; color: r.cSuave; font.pixelSize: r.f * 0.75; font.bold: true }
+                CampoG {
                     id: campoUrl
                     width: parent.width
-                    font.pixelSize: r.fs * 0.85
+                    font.pixelSize: r.f * 0.85
+                    font.bold: true
                     text: cfg.url
-                    placeholderText: "ws://192.168.0.10:8765/general"
+                    placeholderText: "ws://192.168.1.12:8765/general"
                     inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     enabled: !r.quiereConectar
                     Accessible.name: "Dirección del servidor"
                 }
-                Text { text: "Tu nombre"; color: r.cSuave; font.pixelSize: r.fs * 0.7 }
-                TextField {
+                Text { text: "Tu nombre"; color: r.cSuave; font.pixelSize: r.f * 0.75; font.bold: true }
+                CampoG {
                     id: campoNombre
                     width: parent.width
-                    font.pixelSize: r.fs * 0.85
+                    font.pixelSize: r.f * 0.85
+                    font.bold: true
                     text: cfg.nombre
                     placeholderText: "Ej: Ricardo"
                     onEditingFinished: cfg.nombre = text.trim()
                     Accessible.name: "Tu nombre"
                 }
-                Row {
-                    spacing: r.fs * 0.5
-                    Button {
-                        font.pixelSize: r.fs * 0.8
+                Column {
+                    width: parent.width
+                    spacing: r.f * 0.4
+                    BotonG {
+                        width: parent.width
+                        font.pixelSize: r.f * 0.85
+                        font.bold: true
                         text: r.quiereConectar ? "Desconectar" : "Conectar"
                         onClicked: r.quiereConectar ? r.desconectar() : r.conectar()
                     }
-                    CheckBox {
-                        font.pixelSize: r.fs * 0.75
-                        text: "Reconectar solo"
-                        checked: cfg.reconectar
-                        onToggled: cfg.reconectar = checked
+                    BotonG {
+                        width: parent.width
+                        font.pixelSize: r.f * 0.75
+                        font.bold: true
+                        text: "Reconectar solo: " + (cfg.reconectar ? "Sí" : "No")
+                        onClicked: cfg.reconectar = !cfg.reconectar
+                        Accessible.name: "Reconectar automáticamente: " + (cfg.reconectar ? "activado" : "desactivado")
                     }
                 }
             }
         }
 
         // Escribir y mandar
+        CampoG {
+            id: campoMensaje
+            width: parent.width
+            font.pixelSize: r.f * 0.9
+            font.bold: true
+            placeholderText: r.modoJson ? "{\"tipo\":\"algo\",\"valor\":1}" : "Escribí un mensaje"
+            inputMethodHints: r.modoJson ? (Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : Qt.ImhNone
+            enabled: r.conectado
+            onAccepted: r.enviar()
+            Accessible.name: r.modoJson ? "JSON a enviar" : "Mensaje a enviar"
+        }
         Row {
             width: parent.width
-            spacing: r.fs * 0.4
-            TextField {
-                id: campoMensaje
-                width: parent.width - btnEnviar.width - btnModo.width - parent.spacing * 2
-                font.pixelSize: r.fs * 0.9
-                placeholderText: r.modoJson ? "{\"tipo\":\"algo\",\"valor\":1}" : "Escribí un mensaje"
-                inputMethodHints: r.modoJson ? (Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText) : Qt.ImhNone
-                enabled: r.conectado
-                onAccepted: r.enviar()
-                Accessible.name: r.modoJson ? "JSON a enviar" : "Mensaje a enviar"
-            }
-            Button {
-                id: btnModo
-                font.pixelSize: r.fs * 0.75
-                text: r.modoJson ? "JSON" : "Chat"
-                onClicked: r.modoJson = !r.modoJson
-                Accessible.name: r.modoJson ? "Modo JSON crudo. Tocar para pasar a modo chat" : "Modo chat. Tocar para pasar a modo JSON crudo"
-            }
-            Button {
+            spacing: r.f * 0.4
+            BotonG {
                 id: btnEnviar
-                font.pixelSize: r.fs * 0.8
+                width: (parent.width - parent.spacing) * 0.6
+                font.pixelSize: r.f * 0.85
+                font.bold: true
                 text: "Enviar"
                 enabled: r.conectado && campoMensaje.text.trim() !== ""
                 onClicked: r.enviar()
+            }
+            BotonG {
+                id: btnModo
+                width: (parent.width - parent.spacing) * 0.4
+                font.pixelSize: r.f * 0.75
+                font.bold: true
+                text: r.modoJson ? "Modo JSON" : "Modo chat"
+                onClicked: r.modoJson = !r.modoJson
+                Accessible.name: r.modoJson ? "Modo JSON crudo. Tocar para pasar a modo chat" : "Modo chat. Tocar para pasar a modo JSON crudo"
             }
         }
     }
@@ -300,13 +324,13 @@ Item {
     ListView {
         id: lista
         anchors.top: arriba.bottom
-        anchors.topMargin: r.fs * 0.5
+        anchors.topMargin: r.f * 0.5
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: r.SafeArea.margins.bottom + r.fs * 0.5
-        x: r.fs * 0.6
-        width: r.width - r.fs * 1.2
+        anchors.bottomMargin: r.SafeArea.margins.bottom + r.f * 0.5
+        x: r.f * 0.6
+        width: r.width - r.f * 1.2
         clip: true
-        spacing: r.fs * 0.35
+        spacing: r.f * 0.35
         model: ListModel { id: modelo }
         Accessible.name: "Mensajes"
 
@@ -321,37 +345,40 @@ Item {
 
             width: lista.width * (clase === "sistema" ? 1 : 0.88)
             x: clase === "mio" ? lista.width - width : 0
-            height: col.height + r.fs * 0.7
-            radius: r.fs * 0.5
+            height: col.height + r.f * 0.7
+            radius: r.f * 0.5
             color: clase === "mio" ? r.cMio : (clase === "sistema" ? r.cServidor : r.cOtro)
 
             Column {
                 id: col
-                x: r.fs * 0.5; y: r.fs * 0.35
-                width: parent.width - r.fs
-                spacing: r.fs * 0.15
+                x: r.f * 0.5; y: r.f * 0.35
+                width: parent.width - r.f
+                spacing: r.f * 0.15
                 Text {
                     visible: burbuja.clase !== "sistema"
                     text: burbuja.de + "  ·  " + burbuja.hora
                     color: r.cSuave
-                    font.pixelSize: r.fs * 0.65
+                    font.pixelSize: r.f * 0.75
+                    font.bold: true
                 }
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
                     visible: burbuja.texto !== "" && !burbuja.verCrudo
                     text: burbuja.clase === "sistema" ? (burbuja.hora + "  " + burbuja.texto) : burbuja.texto
-                    color: burbuja.clase === "sistema" ? "#e8d9a8" : r.cTexto
-                    font.pixelSize: r.fs * (burbuja.clase === "sistema" ? 0.7 : 0.9)
+                    color: burbuja.clase === "sistema" ? "#ffe14d" : r.cTexto
+                    font.pixelSize: r.f * (burbuja.clase === "sistema" ? 0.8 : 0.95)
+                    font.bold: true
                 }
                 Text {
                     width: parent.width
                     wrapMode: Text.WrapAnywhere
                     visible: burbuja.crudo !== "" && (burbuja.texto === "" || burbuja.verCrudo)
                     text: burbuja.crudo
-                    color: "#b8e0ff"
+                    color: "#9fe2ff"
                     font.family: "monospace"
-                    font.pixelSize: r.fs * 0.65
+                    font.pixelSize: r.f * 0.75
+                    font.bold: true
                 }
             }
             // Tocar un mensaje muestra/oculta el JSON completo
@@ -372,8 +399,48 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             color: r.cSuave
-            font.pixelSize: r.fs * 0.8
+            font.pixelSize: r.f * 0.8
+            font.bold: true
             text: "Poné la dirección de tu servidor jsonwss y tocá Conectar.\nTodo JSON que mande cualquier cliente de la sala va a aparecer acá."
+        }
+    }
+
+    // ---------- Controles grandes y de alto contraste ----------
+    component BotonG: Button {
+        id: bg
+        padding: r.f * 0.35
+        leftPadding: r.f * 0.6
+        rightPadding: r.f * 0.6
+        contentItem: Text {
+            text: bg.text
+            font: bg.font
+            color: bg.enabled ? "#ffffff" : "#808080"
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            Accessible.ignored: true
+        }
+        background: Rectangle {
+            implicitHeight: r.f * 2.2
+            radius: r.f * 0.3
+            color: bg.down ? "#404040" : "#000000"
+            border.color: bg.enabled ? "#ffffff" : "#606060"
+            border.width: Math.max(2, r.f * 0.12)
+        }
+    }
+
+    component CampoG: TextField {
+        id: cg
+        color: "#ffffff"
+        placeholderTextColor: "#a0a0a0"
+        selectionColor: "#ffffff"
+        selectedTextColor: "#000000"
+        padding: r.f * 0.35
+        background: Rectangle {
+            implicitHeight: r.f * 2.2
+            radius: r.f * 0.25
+            color: "#000000"
+            border.color: cg.activeFocus ? "#ffe14d" : (cg.enabled ? "#ffffff" : "#606060")
+            border.width: cg.activeFocus ? Math.max(3, r.f * 0.18) : Math.max(2, r.f * 0.1)
         }
     }
 
