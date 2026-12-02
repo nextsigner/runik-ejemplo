@@ -58,8 +58,10 @@ Item {
                 agregarSistema("Conectado a " + url)
                 hablar("Conectado")
                 r.configAbierta = false
+            } else if (status === WebSocket.Connecting) {
+                agregarSistema("Conectando a " + url + " …")
             } else if (status === WebSocket.Closed) {
-                agregarSistema("Desconectado")
+                agregarSistema("Desconectado" + (errorString !== "" ? " (" + errorString + ")" : ""))
                 r.clientesEnSala = 0
             } else if (status === WebSocket.Error) {
                 agregarSistema("Error: " + errorString)
@@ -67,6 +69,20 @@ Item {
             }
         }
         onTextMessageReceived: (msg) => r.recibir(msg)
+    }
+
+    // Si en 10 segundos no conecta, avisa y corta (la reconexión vuelve a probar)
+    Timer {
+        id: tiempoEspera
+        interval: 10000
+        running: ws.status === WebSocket.Connecting
+        onTriggered: {
+            agregarSistema("El servidor " + ws.url + " no responde en 10 segundos. "
+                           + "Revisá que el celular esté en la misma Wi-Fi, que jsonwss esté corriendo "
+                           + "y que el firewall del servidor deje pasar el puerto.")
+            hablar("El servidor no responde")
+            ws.active = false
+        }
     }
 
     // Reconexión automática

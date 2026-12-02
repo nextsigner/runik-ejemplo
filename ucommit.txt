@@ -1,1 +1,1 @@
-Chat JSON: letra grande en negrita y alto contraste
+Chat JSON: aviso si el servidor no responde
