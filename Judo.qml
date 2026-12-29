@@ -1,10 +1,8 @@
 import QtQuick
 import QtCore
-import "figura.js" as Figura
-import "poses.js" as Poses
 import "tecnicas.js" as Tecnicas
 
-// Tres pantallas: los cinturones, las técnicas de un cinturón y la técnica, con sus tres dibujos y la voz.
+// Tres pantallas: los cinturones, las técnicas de un cinturón y la técnica, con los dos judocas en 3D y la voz.
 Rectangle {
     id: r
     anchors.fill: parent
@@ -26,7 +24,8 @@ Rectangle {
     Settings {
         id: ajustes
         category: "judo"
-        property int velocidad: 1        // 0 lenta, 1 normal, 2 rápida
+        property int velocidad: 1        // la voz: 0 lenta, 1 normal, 2 rápida
+        property bool lenta: false       // cámara lenta
     }
 
     // ---------- Navegación ----------
@@ -41,7 +40,7 @@ Rectangle {
         callar()
         tecnica = id
         fase = 0
-        dibujo.mostrar(0, false)
+        dibujo.completa = false
         empezar()
     }
     function vecina(d) {
@@ -50,9 +49,9 @@ Rectangle {
     }
     function irAFase(i) {
         if (i < 0 || i > 2) return
-        let animar = i === fase + 1
         fase = i
-        dibujo.mostrar(i, animar)
+        dibujo.completa = false
+        dibujo.mostrar(tecnica, i)
     }
 
     // ---------- Voz ----------
@@ -135,6 +134,13 @@ Rectangle {
         irAFase(i)
         decir(Tecnicas.dicho(tecnica, i))
     }
+    // El movimiento entero, sin voz: las tres fases seguidas
+    function verEntero() {
+        callar()
+        fase = 0
+        dibujo.completa = true
+        dibujo.mostrar(tecnica, 0)
+    }
     function escucharODetener() {
         if (hablando) callar()
         else empezar()
@@ -151,6 +157,9 @@ Rectangle {
     Shortcut { sequence: "Space"; enabled: r.tecnica !== ""; onActivated: r.escucharODetener() }
     Shortcut { sequence: "Right"; enabled: r.tecnica !== ""; onActivated: if (r.fase < 2) r.tocarFase(r.fase + 1) }
     Shortcut { sequence: "Left"; enabled: r.tecnica !== ""; onActivated: if (r.fase > 0) r.tocarFase(r.fase - 1) }
+    Shortcut { sequence: "E"; enabled: r.tecnica !== ""; onActivated: r.verEntero() }
+    Shortcut { sequence: "L"; enabled: r.tecnica !== ""; onActivated: ajustes.lenta = !ajustes.lenta }
+    Shortcut { sequence: "G"; enabled: r.tecnica !== ""; onActivated: dibujo.otroLado() }
     Shortcut { sequence: "Down"; enabled: r.tecnica !== ""; onActivated: r.vecina(1) }
     Shortcut { sequence: "Up"; enabled: r.tecnica !== ""; onActivated: r.vecina(-1) }
 
@@ -368,65 +377,49 @@ Rectangle {
                 id: xNombre
                 anchors.left: btnVolver2.right
                 anchors.leftMargin: r.m
-                anchors.right: parent.right
+                anchors.right: r.apaisado ? filaVista.left : parent.right
+                anchors.rightMargin: r.apaisado ? r.m : 0
                 Letra {
                     width: parent.width
                     text: r.t ? r.t[0] : ""
                     font.pixelSize: r.fs * 1.5
+                    wrapMode: Text.NoWrap
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: r.fs * 0.8
                     color: r.destacado
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
                 }
-                Letra { width: parent.width; text: r.t ? r.t[1] : ""; font.pixelSize: r.fs * 0.9 }
+                Letra { width: parent.width; text: r.t ? r.t[1] : ""; font.pixelSize: r.fs * 0.9; wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: r.fs * 0.6 }
+            }
+            // Cómo se mira: acostado, arriba a la derecha; en vertical, debajo de las fases
+            Row {
+                id: filaVista
+                spacing: r.fs * 0.4
+                width: r.apaisado ? r.fs * 19 : xTecnica.width
+                x: xTecnica.width - width
+                y: r.apaisado ? 0 : filaFases.y + filaFases.height + r.fs * 0.4
+                readonly property real ancho: (width - spacing * 2) / 3
+                Boton { width: filaVista.ancho; texto: "Ver entera"; leer: "Ver el movimiento entero, sin voz" + (marcado ? ", elegido" : ""); marcado: dibujo.completa; onTocado: r.verEntero() }
+                Boton { width: filaVista.ancho; texto: "Lento"; leer: "Cámara lenta, " + (ajustes.lenta ? "sí" : "no"); marcado: ajustes.lenta; onTocado: ajustes.lenta = !ajustes.lenta }
+                Boton { width: filaVista.ancho; texto: "Girar"; leer: "Mirar desde otro lado"; onTocado: dibujo.otroLado() }
             }
 
-            Canvas {
+            Escena {
                 id: dibujo
                 readonly property real arriba: Math.max(btnVolver2.height, xNombre.height) + r.m * 0.6
                 y: arriba
                 width: xTecnica.anchoIzq
                 // En vertical deja lugar para el texto; acostado, usa todo el alto
                 height: r.apaisado ? parent.height - y - filaFases.height - r.m * 0.6
-                                   : Math.min(width * Figura.ALTO / Figura.ANCHO, parent.height * 0.42)
-                property var desde: null
-                property var hasta: null
-                property real paso: 1
+                                   : Math.min(width * 0.8, parent.height * 0.42)
+                clip: true
+                activa: xTecnica.visible && Qt.application.state === Qt.ApplicationActive
+                lenta: ajustes.lenta
+                cinto: r.datos ? r.datos.cinta : "white"
+                onPasoA: (f) => r.fase = f
                 Accessible.role: Accessible.Graphic
-                Accessible.name: r.t ? "Dibujo de " + r.t[0] + ", " + Tecnicas.fases(r.tecnica)[r.fase].toLowerCase() : ""
-                function mostrar(i, animar) {
-                    anim.stop()
-                    let e = Figura.resolver(Poses.P[r.tecnica][i])
-                    desde = animar && hasta ? hasta : e
-                    hasta = e
-                    if (animar) { paso = 0; anim.start() }
-                    else paso = 1
-                    requestPaint()
-                }
-                onPasoChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onVisibleChanged: if (visible) requestPaint()
-                onAvailableChanged: requestPaint()
-                NumberAnimation { id: anim; target: dibujo; property: "paso"; from: 0; to: 1; duration: 900; easing.type: Easing.InOutQuad }
-                onPaint: {
-                    let x = getContext("2d")
-                    x.reset()
-                    x.fillStyle = "#000000"
-                    x.fillRect(0, 0, width, height)
-                    if (!hasta || !r.datos) return
-                    Figura.dibujar(x, Figura.entre(desde, hasta, paso), width, height, r.datos.cinta)
-                }
-                // Deslizar el dedo cambia de fase
-                MouseArea {
-                    anchors.fill: parent
-                    property real x0: 0
-                    onPressed: (e) => x0 = e.x
-                    onReleased: (e) => {
-                        let d = e.x - x0
-                        if (d < -r.fs * 2 && r.fase < 2) r.tocarFase(r.fase + 1)
-                        else if (d > r.fs * 2 && r.fase > 0) r.tocarFase(r.fase - 1)
-                    }
-                }
+                Accessible.name: r.t ? "Animación de " + r.t[0] + ", " + Tecnicas.fases(r.tecnica)[r.fase].toLowerCase() : ""
             }
             Row {
                 id: filaFases
@@ -451,7 +444,7 @@ Rectangle {
             Flickable {
                 id: flTexto
                 x: r.apaisado ? xTecnica.anchoIzq + r.m : 0
-                y: r.apaisado ? dibujo.arriba : filaFases.y + filaFases.height + r.m * 0.6
+                y: r.apaisado ? dibujo.arriba : filaVista.y + filaVista.height + r.m * 0.6
                 width: r.apaisado ? parent.width - x : parent.width
                 height: botones.y - y - r.m * 0.5
                 contentHeight: colTexto.height
