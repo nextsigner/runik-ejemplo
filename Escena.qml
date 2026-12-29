@@ -4,8 +4,10 @@ import "esqueleto.js" as Esq
 import "movimientos.js" as Mov
 import "flechas.js" as Flechas
 import "ajustes.js" as Ajustes
+import "contactos.js" as Contactos
 
-// Los dos judocas en 3D, en movimiento. Se gira con un dedo y se acerca con dos.
+// Los dos judocas en 3D, en movimiento: tori de blanco con cinturón negro y uke de azul con cinturón naranja, los dos con el eri rojo.
+// Las esferas rojas marcan dónde se toca, se apoya o se hace palanca. Se gira con un dedo y se acerca con dos.
 // Repite la fase elegida; con "completa" repite la técnica entera, de corrido.
 Item {
     id: e
@@ -13,7 +15,6 @@ Item {
     property int fase: 0
     property bool completa: false
     property bool lenta: false
-    property color cinto: "white"            // el cinturón de tori
     property bool activa: true
     signal pasoA(int fase)                   // en la técnica completa, empezó otra fase
 
@@ -72,13 +73,19 @@ Item {
         let a = v.t, b = v.u ? v.u : a, k = deGolpe ? 1 : 0.08 * ritmo
         let c = Qt.vector3d((a[0] + b[0]) / 2, cam[3], (a[2] + b[2]) / 2)
         centro = Qt.vector3d(centro.x + (c.x - centro.x) * k, c.y, centro.z + (c.z - centro.z) * k)
-        // los contactos se marcan cuando ya se está llegando a la posición
-        let marca = !completa && reloj > peli.dura * 0.45
-        for (let i = 0; i < aros.count; i++) {
-            let o = aros.objectAt(i), n = fases[fase].pt[i], p = marca && n ? Esq.puntoDe(v, n) : null
+        // Las esferas de contacto. La del punto de palanca es más grande, más intensa y late.
+        let C = Contactos.K[tecnica] ? Contactos.K[tecnica][fase] : []
+        for (let i = 0; i < esferas.count; i++) {
+            let o = esferas.objectAt(i), c = C[i] ? Esq.contacto(v, C[i]) : null
             if (!o) continue
-            o.visible = !!p
-            if (p) o.position = Qt.vector3d(p[0], p[1], p[2]).plus(haciaCamara.times(26))
+            let quiere = c ? c.f : 0
+            o.brillo = deGolpe ? 0 : o.brillo + (quiere - o.brillo) * Math.min(1, 0.14 * ritmo)
+            o.visible = o.brillo > 0.03
+            if (!c) continue
+            let t = c.tipo, late = t === 3 ? 1 + 0.12 * Math.sin(latido * 5) : 1
+            o.position = Qt.vector3d(c.p[0], c.p[1], c.p[2])
+            o.fuerza = t
+            o.radio = [0, 5, 7, 11.5][t] * (0.55 + 0.45 * o.brillo) * late
         }
     }
 
@@ -110,11 +117,13 @@ Item {
     }
 
     readonly property real velocidad: lenta ? 0.25 : 1
+    property real latido: 0
     property real ritmo: 1                   // cuántos cuadros de 1/60 pasaron desde el anterior
     FrameAnimation {
         running: e.activa && e.visible && e.peli !== null
         onTriggered: {
             let dt = Math.min(0.1, frameTime)
+            e.latido += dt
             e.ritmo = Math.min(4, dt * 60)
             e.reloj += dt * e.velocidad
             // la pausa del final dura lo mismo en cámara lenta
@@ -173,12 +182,11 @@ Item {
 
         component Tela: PrincipledMaterial { roughness: 0.92; metalness: 0; cullMode: Material.NoCulling }
         component Piel: PrincipledMaterial { roughness: 0.6; metalness: 0; cullMode: Material.NoCulling }
-        Tela { id: tGi; baseColor: "#3a7dff" }
-        Tela { id: tSolapa; baseColor: "#2560dd" }
-        Tela { id: tCinto; baseColor: e.cinto }
-        Tela { id: uGi; baseColor: "#ecece8" }
-        Tela { id: uSolapa; baseColor: "#cdd1d8" }
-        Tela { id: uCinto; baseColor: "#b3261e" }
+        Tela { id: tGi; baseColor: "#ecece8" }
+        Tela { id: tCinto; baseColor: "#17171a" }
+        Tela { id: uGi; baseColor: "#2f6ff0" }
+        Tela { id: uCinto; baseColor: "#ff8c1a" }
+        Tela { id: eri; baseColor: "#d3171e"; roughness: 0.8 }
         Piel { id: piel; baseColor: "#e6ae86" }
         Piel { id: tPelo; baseColor: "#4a2e1c" }
         Piel { id: uPelo; baseColor: "#1c1613" }
@@ -198,14 +206,9 @@ Item {
                 readonly property var pieza: Mov.PIEZAS[index % Mov.PIEZAS.length]
                 readonly property int hueso: Esq.HUESOS.indexOf(pieza[0]) * 8
                 source: Qt.resolvedUrl("cuerpo/" + pieza[1] + ".mesh")
-                materials: [ quien === "t" ? { gi: tGi, solapa: tSolapa, cinto: tCinto, piel: piel, pelo: tPelo, cara: cara, ojo: ojo }[pieza[2]]
-                                           : { gi: uGi, solapa: uSolapa, cinto: uCinto, piel: piel, pelo: uPelo, cara: cara, ojo: ojo }[pieza[2]] ]
+                materials: [ quien === "t" ? { gi: tGi, solapa: eri, cinto: tCinto, piel: piel, pelo: tPelo, cara: cara, ojo: ojo }[pieza[2]]
+                                           : { gi: uGi, solapa: eri, cinto: uCinto, piel: piel, pelo: uPelo, cara: cara, ojo: ojo }[pieza[2]] ]
             }
-        }
-        Repeater3D {
-            id: aros
-            model: 2
-            Model { source: Qt.resolvedUrl("cuerpo/aro.mesh"); visible: false; castsShadows: false; eulerRotation: camara.eulerRotation; materials: [ matRojo ] }
         }
         Repeater3D {
             id: puntos
@@ -216,6 +219,50 @@ Item {
             id: conos
             model: 2
             Model { property bool rojo: false; source: "#Cone"; visible: false; castsShadows: false; scale: Qt.vector3d(0.13, 0.15, 0.13); materials: [ rojo ? matRojo : matAmarillo ] }
+        }
+    }
+    // Las esferas van en una segunda capa, transparente y encima de todo, con la misma cámara: así se ven aunque el contacto quede
+    // tapado por los cuerpos.
+    View3D {
+        anchors.fill: parent
+        camera: camara2
+        environment: SceneEnvironment {
+            backgroundMode: SceneEnvironment.Transparent
+            clearColor: "transparent"
+            antialiasingMode: SceneEnvironment.MSAA
+            antialiasingQuality: SceneEnvironment.Medium
+        }
+        PerspectiveCamera {
+            id: camara2
+            fieldOfView: camara.fieldOfView
+            clipNear: camara.clipNear
+            clipFar: camara.clipFar
+            position: camara.position
+            eulerRotation: camara.eulerRotation
+        }
+        DirectionalLight { eulerRotation: Qt.vector3d(camara.eulerRotation.x - 30, camara.eulerRotation.y + 25, 0); brightness: 0.9; ambientColor: Qt.rgba(0.55, 0.55, 0.55, 1) }
+        Repeater3D {
+            id: esferas
+            model: 4
+            Node {
+                id: esf
+                property real brillo: 0
+                property real radio: 8
+                property int fuerza: 1
+                visible: false
+                // el centro, más intenso, y un halo alrededor
+                Model {
+                    source: "#Sphere"
+                    scale: Qt.vector3d(esf.radio / 50, esf.radio / 50, esf.radio / 50)
+                    materials: [ PrincipledMaterial { baseColor: "#ff1a10"; roughness: 0.5; alphaMode: PrincipledMaterial.Blend; opacity: esf.brillo * [0, 0.3, 0.42, 0.55][esf.fuerza] } ]
+                }
+                Model {
+                    source: "#Sphere"
+                    visible: esf.fuerza === 3
+                    scale: Qt.vector3d(esf.radio / 90, esf.radio / 90, esf.radio / 90)
+                    materials: [ PrincipledMaterial { baseColor: "#ff4030"; lighting: PrincipledMaterial.NoLighting; alphaMode: PrincipledMaterial.Blend; opacity: esf.brillo * 0.6 } ]
+                }
+            }
         }
     }
     Component.onCompleted: Mov.ponerAjustes(Ajustes.A)

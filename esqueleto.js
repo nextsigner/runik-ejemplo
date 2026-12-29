@@ -73,9 +73,9 @@ function frena(mem, padre, R, tope) {
 
 // ---------- Agarres del judogi: hueso y lugar ----------
 var AGARRES = {
-    solI: ["pecho", [8, 13, 14]], solD: ["pecho", [-8, 13, 14]],         // solapas, a la altura de la clavícula
-    altI: ["pecho", [6, 23, 10]], altD: ["pecho", [-6, 23, 10]],         // solapas bien arriba, contra el cuello
-    bajI: ["pecho", [6, 2, 14]], bajD: ["pecho", [-6, 2, 14]],
+    solI: ["pecho", [4.3, 14, 14.5]], solD: ["pecho", [-4.3, 14, 13.8]], // el eri, a la altura de la clavícula
+    altI: ["pecho", [6.4, 22, 12]], altD: ["pecho", [-6.4, 22, 11.2]],   // el eri bien arriba, contra el cuello
+    bajI: ["pecho", [1.4, 3, 15]], bajD: ["pecho", [-1.4, 3, 14.4]],
     nuca: ["cuello", [0, 3, -8.5]], cuelI: ["cuello", [7, 3, 0]], cuelD: ["cuello", [-7, 3, 0]],
     espI: ["pecho", [9, 14, -13]], espD: ["pecho", [-9, 14, -13]], esp: ["pecho", [0, 14, -13.5]],
     cin: ["pelvis", [0, 9, -14.5]], cinI: ["pelvis", [15, 8, -6]], cinD: ["pelvis", [-15, 8, -6]], cinF: ["pelvis", [0, 8, 15]],
@@ -421,4 +421,58 @@ function recorrido(F, n) {
         r.push(entre(L[k - 1], L[k], Math.min(1, (d - ac[k - 1]) / Math.max(0.001, ac[k] - ac[k - 1]))))
     }
     return r
+}
+
+// ---------- Contactos ----------
+// Dónde se tocan dos partes, para las esferas rojas. Se escriben así (ver contactos.js):
+//   "t.manoD:2"                         esa parte, con fuerza 1, 2 o 3. Si es una mano, solo mientras toca al otro o al tatami
+//   "t.pelvis~u.pelvis,u.musloD:3"      el punto entre la primera y lo más cercano de las otras. Se apaga cuando se separan
+// Cada parte es una cápsula: hueso, desde, hasta y radio
+var PARTES = { pelvis: ["pelvis", [-5.5, -3, 0], [5.5, -3, 0], 11.5], vientre: ["vientre", [-4.5, 8, 0], [4.5, 8, 0], 11], pecho: ["pecho", [-7, 10, 0], [7, 10, 0], 11.5], hombros: ["pecho", [-9, 19, 0], [9, 19, 0], 9.5],
+    cuello: ["cuello", [0, 0, 0], [0, 7, 1], 6], cabeza: ["cabeza", [0, 8, 1], [0, 12, 1], 9] }
+;["D", "I"].forEach(function (l) {
+    PARTES["brazo" + l] = ["brazo" + l, [0, -4, 0], [0, -29, 0], 6.5]; PARTES["antebrazo" + l] = ["antebrazo" + l, [0, 0, 0], [0, -24, 0], 5]; PARTES["codo" + l] = ["antebrazo" + l, [0, 0, 0], [0, -1, 0], 6]
+    PARTES["mano" + l] = ["mano" + l, [0, -5, 0], [0, -8, 0], 3.5]; PARTES["muslo" + l] = ["muslo" + l, [0, -10, 0], [0, -43, 0], 8.5]
+    PARTES["pierna" + l] = ["pierna" + l, [0, -4, 0], [0, -36, 0], 7]; PARTES["pie" + l] = ["pie" + l, [0, -3, -3], [0, -5, 13], 4]
+})
+function capsula(V, n) {
+    var p = n.split("."), L = V[p[0]], c = PARTES[p[1]]
+    if (!L || !c) return null
+    var i = HUESOS.indexOf(c[0]) * 8, w = L[i + 3], q = [L[i + 4], L[i + 5], L[i + 6]]
+    function en(v) { var t = por(cruz(q, v), 2); return mas([L[i], L[i + 1], L[i + 2]], mas(v, mas(por(t, w), cruz(q, t)))) }
+    return [en(c[1]), en(c[2]), c[3]]
+}
+// Los puntos más cercanos de dos segmentos
+function cercanos(a, b) {
+    var u = menos(a[1], a[0]), v = menos(b[1], b[0]), r = menos(a[0], b[0]), A = esc(u, u), B = esc(u, v), C = esc(v, v), D = esc(u, r), F = esc(v, r), den = A * C - B * B
+    function lim(x) { return x < 0 ? 0 : x > 1 ? 1 : x }
+    var s = den > 0.02 * A * C ? lim((B * F - C * D) / den) : 0.5, t = lim((B * s + F) / C); s = lim((B * t - D) / A)
+    return [mas(a[0], por(u, s)), mas(b[0], por(v, t))]
+}
+// {p: punto, f: fuerza de 0 a 1, tipo: 1 a 3} o null
+var leidos = {}
+var CUERPO = Object.keys(PARTES)
+function tocando(V, n, A, medio) {
+    var otro = n.charAt(0) === "t" ? "u" : "t", menor = medio[1] - 5
+    if (V[otro]) for (var i = 0; i < CUERPO.length; i++) { var B = capsula(V, otro + "." + CUERPO[i]), k = cercanos(A, B); menor = Math.min(menor, largo(menos(k[0], k[1])) - A[2] - B[2]) }
+    return Math.max(0, Math.min(1, 1 - (menor - 4) / 6))
+}
+function contacto(V, texto) {
+    var c = leidos[texto]
+    if (!c) { var x = texto.split(":"), y = x[0].split("~"); c = leidos[texto] = { a: y[0].split(","), b: y[1] ? y[1].split(",") : null, f: Number(x[1] || 2) } }
+    var P = [0, 0, 0], suma = 0, cerca = 1e9, i, j
+    for (i = 0; i < c.a.length; i++) {
+        var A = capsula(V, c.a[i])
+        if (!A) return null
+        if (!c.b) { var medio = entre(A[0], A[1], 0.5); return { p: medio, f: c.a[0].indexOf("mano") < 0 ? 1 : tocando(V, c.a[0], A, medio), tipo: c.f } }
+        for (j = 0; j < c.b.length; j++) {
+            var B = capsula(V, c.b[j])
+            if (!B) return null
+            var k = cercanos(A, B), d = largo(menos(k[0], k[1])), hueco = d - A[2] - B[2]
+            // el punto queda entre las dos superficies; si hay varias partes cerca, manda la que más toca
+            var w = Math.exp(-Math.max(-8, hueco) / 2.5), m = entre(k[0], k[1], d > 0.1 ? Math.max(0, Math.min(1, (A[2] + hueco / 2) / d)) : 0.5)
+            P = mas(P, por(m, w)); suma += w; cerca = Math.min(cerca, hueco)
+        }
+    }
+    return { p: por(P, 1 / suma), f: Math.max(0, Math.min(1, 1 - (cerca - 3) / 11)), tipo: c.f }
 }

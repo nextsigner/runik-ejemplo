@@ -90,14 +90,23 @@ P_T = 2.35
 def frente(secs, x, y, lado=1):
     S = suave(secs, .5); k = np.argmin(np.abs(S[:, 0] - y)); _, rx, rz, cz = S[k]
     q = max(0, 1 - (abs(x) / rx) ** P_T) ** (1 / P_T); return cz + lado * rz * q
-def solapa(secs, A, B, ancho, extra, grueso=1.3, lado=1, m=12):
+# El eri: una tira gruesa y acolchada, despegada del cuerpo, para que se vea qué se agarra
+ERI_ANCHO, ERI_GRUESO = 5.4, 3.0
+def eri(pts, ancho=ERI_ANCHO, grueso=ERI_GRUESO):
+    """pts: (centro, dirección del ancho, hacia afuera). Bordes redondeados"""
+    A = []; t = np.linspace(0, 2 * np.pi, 16, endpoint=False); f = lambda v: np.sign(v) * np.abs(v) ** .6
+    for c, w, o in pts:
+        c, w, o = (np.array(v, float) for v in (c, w, o)); o /= np.linalg.norm(o); w = w - o * w.dot(o); w /= np.linalg.norm(w)
+        A.append(np.array([c + w * f(np.cos(x)) * ancho / 2 + o * f(np.sin(x)) * grueso / 2 for x in t]))
+    return tubo(A)
+def solapa(secs, A, B, extra, m=14):
     pts = []
     for t in np.linspace(0, 1, m):
         x, y = A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t
-        z = frente(secs, x, y); e = .6; nx = (frente(secs, x - e, y) - frente(secs, x + e, y)) / (2 * e); ny = (frente(secs, x, y - e) - frente(secs, x, y + e)) / (2 * e)
-        o = np.array([nx, ny, 1.0]); o /= np.linalg.norm(o); d = np.array([B[0] - A[0], B[1] - A[1], 0.0]); d -= o * d.dot(o)
+        z = frente(secs, x, y); e = .6; nx = (frente(secs, x - e, y) - frente(secs, x + e, y)) / (2 * e)
+        o = np.array([nx * .6, 0, 1.0]); o /= np.linalg.norm(o); d = np.array([B[0] - A[0], B[1] - A[1], 0.0])
         pts.append((np.array([x, y, z]) + o * extra, np.cross(o, d), o))
-    return cinta(pts, ancho, grueso)
+    return eri(pts)
 
 piezas['pelvis_gi'] = unir(miembro(PELVIS, (1, 0), P_T), miembro([(0, 15, 11, -.5), (-6, 14.5, 11, -.8)], (1, 1)))
 R = []
@@ -105,18 +114,20 @@ for y, k in ((4.6, 0), (4.8, 1.1), (7, 1.5), (9.2, 1.1), (9.4, 0)): R.append(ani
 nudo = unir(esfera((0, 7, 13.2), (2.7, 2.3, 1.9)), cinta([((1.2, 6.5, 13.6), (1, 0, 0), (0, 0, 1)), ((3.4, 1, 14.4), (1, .3, 0), (0, .1, 1)), ((5.2, -7, 14.6), (1, .25, 0), (0, 0, 1)), ((6.3, -14, 14.4), (1, .2, 0), (0, 0, 1))], 3.6, 1.0),
              cinta([((-1.2, 6.5, 13.6), (1, 0, 0), (0, 0, 1)), ((-3.2, 1, 14.4), (1, -.3, 0), (0, .1, 1)), ((-4.6, -6, 14.6), (1, -.25, 0), (0, 0, 1)), ((-5.6, -12, 14.4), (1, -.2, 0), (0, 0, 1))], 3.6, 1.0))
 piezas['pelvis_cinto'] = unir(tubo(R, (False, False)), nudo)
-piezas['pelvis_solapa'] = solapa(PELVIS, (-4.5, 4), (-7.5, -15.5), 4.2, .35)
+# por debajo del cinturón asoman las dos puntas: la izquierda, que va por encima, y la derecha
+piezas['pelvis_solapa'] = unir(solapa(PELVIS, (-2.6, 6), (-6.4, -16.5), 1.6), solapa(PELVIS, (2.6, 6), (6.2, -16.0), 1.0))
 piezas['vientre_gi'] = miembro(VIENTRE, (1, 1), P_T)
-piezas['vientre_solapa'] = solapa(VIENTRE, (-1.2, 16.5), (-3.6, 1), 4.2, .35)
+piezas['vientre_solapa'] = unir(solapa(VIENTRE, (-.2, 16.5), (-2.6, -1), 1.7), solapa(VIENTRE, (.2, 16.5), (2.6, -1), .7))
 piezas['pecho_gi'] = miembro(PECHO, (0, 1), P_T)
 # cuello del judogi: rodea la nuca y baja cruzado, el lado izquierdo por encima del derecho
-def vuelta(s):
-    pts = []
-    for a in np.linspace(0, 1, 9):
-        w = np.pi * (a * .93); c = np.array([s * 6.9 * np.sin(w), 28.4 - 2.2 * a, -7.6 * np.cos(w) - .8]); o = np.array([s * np.sin(w), .15, -np.cos(w)])
-        pts.append((c, (s * .15, 1, .25), o))
-    return cinta(pts, 4.4, 1.5)
-piezas['pecho_solapa'] = unir(solapa(PECHO, (5.6, 25.4), (-1.0, -1), 4.4, .75, 1.5, m=18), solapa(PECHO, (-5.6, 25.4), (.6, 2), 4.4, .2, 1.3, m=14), vuelta(1), vuelta(-1))
+def vuelta(s, extra):
+    # del frente del cuello a la nuca, en una sola curva
+    x0, y0 = 6.6 * s, 22.5; z0 = frente(PECHO, x0, y0) + extra; pts = []
+    for a in np.linspace(0, 1, 16):
+        w = np.pi * .5 * a; c = np.array([s * (6.6 + 2.6 * np.sin(np.pi * a) ** .8) * (1 - a ** 3), y0 + 7.2 * np.sin(w) ** .8, z0 * (1 - a) ** 1.2 + (-9.4) * (1 - (1 - a) ** 1.2)])
+        o = np.array([s * (.35 + 1.1 * np.sin(np.pi * a)) * (1 - a ** 4), .5 * (1 - a) , np.cos(np.pi * a)]); pts.append((c, (-s * .8 * (1 - a), 1 * a + .15, .2), o))
+    return eri(pts)
+piezas['pecho_solapa'] = unir(solapa(PECHO, (6.6, 22.5), (-.4, -2), 1.9, 20), solapa(PECHO, (-6.6, 22.5), (.4, -2), .8, 18), vuelta(1, 1.9), vuelta(-1, .8))
 A = []
 for y in np.linspace(25.8, 12, 10):
     w = 5.2 * (y - 11) / 14.8; A.append([[x, y, frente(PECHO, x, y) + .22] for x in np.linspace(-w, w, 9)])
@@ -157,8 +168,8 @@ def abierto(secs, grueso, p=2.0):      # manga o pantalón: por fuera, el borde 
     A += [anillo(*s) for s in S]; y, rx, rz, cz = S[-1]
     A += [anillo(y - .5, rx - .15, rz - .15, cz), anillo(y - .5, rx - grueso, rz - grueso, cz), anillo(y + 5, rx - grueso - .4, rz - grueso - .4, cz)]
     return tubo(A)
-piezas['antebrazo_gi'] = abierto([(0, 6.0, 6.1, 0), (-9, 6.1, 6.2, 0), (-18, 6.3, 6.5, 0)], .9)
-piezas['antebrazo_piel'] = miembro([(-10, 4.4, 4.5, 0), (-19, 3.5, 3.8, 0), (-26, 2.6, 3.3, 0)])
+piezas['antebrazo_gi'] = abierto([(0, 6.0, 6.1, 0), (-7, 6.1, 6.2, 0), (-13.5, 6.4, 6.6, 0)], .9)      # la manga deja ver la muñeca
+piezas['antebrazo_piel'] = unir(miembro([(-8, 4.5, 4.6, 0), (-15, 4.0, 4.3, 0), (-21, 3.0, 3.6, 0), (-26, 2.6, 3.3, 0)]), esfera((-2.2, -24.6, -1.6), (.9, 1.2, .9), 10, 8), esfera((2.2, -24.6, -1.6), (.9, 1.2, .9), 10, 8))
 palma = miembro([(0, 2.2, 3.1, 0), (-3, 1.9, 3.8, .2), (-7.6, 1.6, 4.2, .2)], (1, 1), 2.5, .8)
 def puno():
     d = [palma]
@@ -176,8 +187,8 @@ piezas['punoD_piel'] = puno(); piezas['punoI_piel'] = espejo(puno()); piezas['ma
 
 # ---------- Piernas ----------
 piezas['muslo_gi'] = miembro([(0, 9.6, 10.6, 0), (-10, 9.6, 10.6, .3), (-24, 8.6, 9.4, .3), (-43, 7.3, 7.7, .2)])
-piezas['pierna_gi'] = abierto([(0, 7.3, 7.7, .2), (-10, 7.4, 7.9, -.6), (-22, 7.2, 7.6, -.8), (-34, 7.2, 7.5, -.4)], 1.0)
-piezas['pierna_piel'] = miembro([(-20, 5.0, 5.4, -1), (-34, 3.7, 4.2, -.4), (-42, 3.5, 4.2, -.4)])
+piezas['pierna_gi'] = abierto([(0, 7.3, 7.7, .2), (-10, 7.4, 7.9, -.6), (-19, 7.3, 7.7, -.8), (-28.5, 7.4, 7.7, -.6)], 1.0)          # el pantalón deja ver el tobillo
+piezas['pierna_piel'] = unir(miembro([(-18, 5.4, 5.9, -1.3), (-26, 4.7, 5.2, -1.1), (-34, 3.6, 4.1, -.5), (-42, 3.5, 4.2, -.4)]), esfera((3.3, -41, -.2), (1.2, 1.5, 1.4), 12, 8), esfera((-3.3, -42, -.8), (1.2, 1.5, 1.4), 12, 8), cadena([(0, -30, -4.4), (0, -41, -4.3)], [1.0, 1.25], 10))
 def pie():                              # pie derecho: el dedo gordo hacia adentro, +X
     A = []
     for z, w, alto, cx in ((-7.2, 1.2, -5.2, 0), (-6.6, 2.6, -3.2, 0), (-4, 3.3, -.5, 0), (0, 3.5, 1.4, 0), (4, 3.6, -.6, .1), (8, 4.2, -2.9, .2), (12, 4.7, -4.4, .1), (15, 4.5, -5.4, 0), (17, 3.6, -6.2, .1)):
@@ -188,12 +199,6 @@ def pie():                              # pie derecho: el dedo gordo hacia adent
     for x, z, r in ((3.0, 19.6, 1.45), (.9, 19.8, 1.1), (-.9, 19.2, 1.0), (-2.5, 18.2, .95), (-3.8, 16.9, .9)): d.append(capsula((x * .95, -8 + r * 1.1, 14.5), (x, -8 + r, z - r), r, r * .95, 10))
     return unir(*d)
 piezas['pieD_piel'] = pie(); piezas['pieI_piel'] = espejo(pie())
-
-# ---------- Marcas: aro de contacto ----------
-t = np.linspace(0, 2 * np.pi, 40, endpoint=False)
-P = np.array([[(9 + 1.3 * np.cos(b)) * np.cos(a), (9 + 1.3 * np.cos(b)) * np.sin(a), 1.3 * np.sin(b)] for a in t for b in np.linspace(0, 2 * np.pi, 10, endpoint=False)])
-F = np.array([q for a in range(40) for b in range(10) for q in ([a * 10 + b, ((a + 1) % 40) * 10 + b, a * 10 + (b + 1) % 10], [a * 10 + (b + 1) % 10, ((a + 1) % 40) * 10 + b, ((a + 1) % 40) * 10 + (b + 1) % 10])])
-piezas['aro'] = (P, F)
 
 # ---------- Tatami: 9 x 9 placas de medio metro, con la junta marcada ----------
 P, F = [], []

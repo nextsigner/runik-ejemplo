@@ -4,11 +4,12 @@
 //   node herramientas/ajustar.js ogoshi     solo esas; las demás quedan como estaban
 // Para cada tramo entre dos poses, 12 veces por segundo, mueve de a poco la cadera, la espalda, los codos, las rodillas, las manos y
 // los pies de los dos, y se queda con lo que baja el choque sin soltar los agarres ni saltar respecto del momento anterior.
+// También junta los puntos de palanca de contactos.js (los de fuerza 3), para que donde hay que apoyar, se apoye.
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os'), { fork } = require('child_process'), S = require('./solidos.js'), d = path.join(__dirname, '..')
 const lee = f => { const c = {}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(d, f), 'utf8').replace(/^\.(pragma|import).*$/gm, ''), c); return c }
 const src = f => fs.readFileSync(path.join(d, f), 'utf8').replace(/^\.(pragma|import).*$/gm, '')
 // todo en el mismo contexto: así corre bastante más rápido
-const E = new Function(src('esqueleto.js') + ';return {cuadro,tiempos,lugar,AGARRES,AJ,largo,menos}')(), M = new Function(src('movimientos.js') + ';return {M,fases3D}')()
+const E = new Function(src('esqueleto.js') + ';return {cuadro,tiempos,lugar,AGARRES,AJ,largo,menos,PARTES,cercanos}')(), K = new Function(src('contactos.js') + ';return K')(), M = new Function(src('movimientos.js') + ';return {M,fases3D}')()
 const N = E.AJ, FPS = 12
 // tope y costo de cada número (en sus unidades: cuartos de cm, medios grados, 3 grados)
 function reglas(k0, k1, u) {
@@ -26,11 +27,21 @@ function reglas(k0, k1, u) {
     }
     return { tope, costo, paso }
 }
-let cuenta = 0
+// cuánto les falta para tocarse a los contactos de palanca
+function hueco(q, c) {
+    let menor = 1e9
+    for (const a of c[0]) for (const b of c[1]) {
+        const [y1, p1] = a.split('.'), [y2, p2] = b.split('.'), A = E.PARTES[p1], B = E.PARTES[p2], h = q[y1][A[0]], g = q[y2][B[0]]
+        const k = E.cercanos([E.lugar(h, A[1]), E.lugar(h, A[2])], [E.lugar(g, B[1]), E.lugar(g, B[2])]); menor = Math.min(menor, E.largo(E.menos(k[0], k[1])) - A[3] - B[3])
+    }
+    return menor
+}
+let junta = [], pesoJunta = 0
 function medir(F, s, x, R, antes, seg) {
-    seg.aj = [x]; cuenta++
+    seg.aj = [x]
     const q = E.cuadro(F, s); let c = 0
     S.choques(E, q, (a, i, b, j, p) => { const w = i < 6 && j < 6 ? 1.6 : (i === 5 || j === 5) ? 1.8 : 1; c += w * p * p })
+    if (pesoJunta) for (const J of junta) { const h = hueco(q, J); if (h > 0) c += pesoJunta * h * h }
     for (const f of q.fallas) if (/no llega/.test(f[1])) c += (f[2] - 2) * (f[2] - 2) * .8
     for (const yo of ['t', 'u']) if (q[yo]) for (const h of ['antebrazoD', 'antebrazoI', 'piernaD', 'piernaI', 'manoD', 'manoI', 'pieD', 'pieI']) { const y = q[yo][h].p[1], m = /pie/.test(h) && h.length === 4 ? 6.5 : /mano/.test(h) ? 3 : 6; if (y < m) c += (m - y) * (m - y) * 2 }
     for (let i = 0; i < x.length; i++) { c += R.costo[i] * x[i] * x[i]; const D = x[i] - antes[i]; c += R.costo[i] * D * D * 1.6 }
@@ -38,8 +49,9 @@ function medir(F, s, x, R, antes, seg) {
 }
 function ajustar(id) {
     const fases = M.fases3D(id), sale = []; let x = null
-    fases.forEach(K => {
-        const F = K.c, u = !!F[0].u; delete F.listo; F.forEach(k => { delete k.en; delete k.aj }); E.tiempos(F)
+    fases.forEach((fase, nf) => {
+        const F = fase.c, u = !!F[0].u; junta = K[id][nf].filter(t => /~.*:3$/.test(t)).map(t => t.split(':')[0].split('~').map(z => z.split(',')))
+        delete F.listo; F.forEach(k => { delete k.en; delete k.aj }); E.tiempos(F)
         const deFase = []
         if (!x) x = new Array(N * (u ? 2 : 1)).fill(0)
         const busca = (F2, s, seg, R, v, vueltas) => {
@@ -64,12 +76,15 @@ function ajustar(id) {
         }
         // cada momento se mide en una copia de la película con el ajuste constante en ese tramo
         for (let i = 1; i < F.length; i++) {
+            // en la entrada, al final; en el lanzamiento, hasta que uke cae
+            const cayo = u && F.slice(1, i + 1).some(k => k.u.cae), pesoDe = k => cayo || nf === 0 ? 0 : nf === 1 ? (i === F.length - 1 ? k : i === F.length - 2 ? k * .25 : 0) : i <= Math.max(2, F.length - 5) || !F.some(q => u && q.u.cae) ? 1 : 0
             const n = Math.max(1, Math.round(F[i].d * FPS)), L = [], R = reglas(F[i - 1], F[i], u)
             const G = F.map(k => Object.assign({}, k)); G.listo = true
+            pesoJunta = 0
             if (i === 1 && !sale.length) { const v = x.slice(), G0 = F.map(k => Object.assign({}, k)); G0.listo = true; busca(G0, 0, G0[1], reglas(F[0], F[0], u), v, 40); deFase.push([x.map(Math.round)]) }
             else if (i === 1) deFase.push(null)
             for (let k = 1; k <= n; k++) {
-                const s = F[i - 1].va + F[i].d * k / n + (k === n && F[i].h > .1 ? .1 : 0), v = x.slice()
+                const s = F[i - 1].va + F[i].d * k / n + (k === n && F[i].h > .1 ? .1 : 0), v = x.slice(); pesoJunta = 2 * pesoDe(k / n)
                 busca(G, s, G[i], R, v, k === n ? 30 : 16); L.push(x.slice())
             }
             deFase.push(L)

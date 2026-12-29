@@ -42,8 +42,11 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - Con teclado: izquierda y derecha cambian de fase, arriba y abajo de técnica, espacio escucha o detiene
   y Escape vuelve. **Ctrl + izquierda o derecha** gira la vista, **Ctrl + arriba o abajo** la sube o la baja, **Ctrl + L** activa o
   quita el loop y **L**, la cámara lenta. Con mouse, arrastrar gira y la rueda acerca.
-- Tori va de azul y uke de blanco. Los puntos amarillos con punta marcan el recorrido de una mano; los rojos, el de una pierna o
-  el de la caída. El círculo rojo marca dónde está el contacto.
+- **Tori** va siempre de blanco con cinturón negro y **uke** de azul con cinturón naranja. El eri, el cuello de la chaqueta, es rojo y
+  grueso en los dos, para que se vea cuándo se lo agarra.
+- **Las esferas rojas translúcidas** marcan dónde hay que tocar, apoyar, empujar o hacer palanca. La más grande e intensa, que late,
+  es el punto de palanca. Se encienden con el contacto y se apagan cuando los cuerpos se separan.
+- Los puntos amarillos con punta marcan el recorrido de una mano; los rojos, el de una pierna o el de la caída.
 - En los saludos, posturas y caídas las tres partes son pasos, y en el suelo son entrada, posición y control.
 
 ## Archivos
@@ -56,6 +59,8 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - `ajustes.js`: correcciones para que los cuerpos no se atraviesen. Después de tocar los movimientos se rehace con
   `node herramientas/ajustar.js`, que tarda un minuto, y recién después las flechas. `node pruebas/choques.js` muestra, de peor a
   mejor, qué partes se siguen metiendo una en otra y en qué momento.
+- `contactos.js`: qué se marca con esferas en cada técnica y fase, y con cuánta fuerza. Alcanza con cambiar una línea para corregir
+  un punto. Si cambia uno de fuerza 3, hay que volver a correr `herramientas/ajustar.js`, que además hace que se toquen de verdad.
 - `flechas.js`: los recorridos marcados. Se rehace con `node herramientas/flechas.js` después de tocar los movimientos.
 - `Escena.qml`: la escena en QtQuick3D, la cámara y las flechas.
 - `cuerpo/`: las piezas del judoca (formato `.mesh`), hechas con `python3 herramientas/judoca.py`. No hay modelos de terceros.

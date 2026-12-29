@@ -304,7 +304,7 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 font.pixelSize: r.fs * 0.75
-                text: "Tori, de azul, hace la técnica. Uke, de blanco, la recibe. Practicá siempre con un profesor."
+                text: "Tori, de blanco, hace la técnica. Uke, de azul, la recibe. Practicá siempre con un profesor."
             }
         }
 
@@ -426,7 +426,6 @@ Rectangle {
                 clip: true
                 activa: xTecnica.visible && Qt.application.state === Qt.ApplicationActive
                 lenta: ajustes.lenta
-                cinto: r.datos ? r.datos.cinta : "white"
                 onPasoA: (f) => r.fase = f
                 Accessible.role: Accessible.Graphic
                 Accessible.name: r.t ? "Animación de " + r.t[0] + ", " + Tecnicas.fases(r.tecnica)[r.fase].toLowerCase() : ""
