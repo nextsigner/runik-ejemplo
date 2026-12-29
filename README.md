@@ -45,6 +45,8 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - `tecnicas.js`: los cinturones, los textos y cómo se pronuncian los nombres japoneses.
 - `poses.js`: la posición de los cuerpos en cada dibujo. No hay fotos ni imágenes de terceros: todo se dibuja en el momento.
 - `figura.js`: el motor que dibuja las figuras y el movimiento de una fase a la otra.
+- **Profundidad**: qué brazo, pierna, torso o cabeza va adelante se elige por técnica y por fase en `CAPAS`, al final de
+  `poses.js`. Los órdenes posibles están explicados en `ORDEN`, al principio de `figura.js`.
 - `Judo.qml`: las pantallas y la voz (Qt TextToSpeech). `main.qml` la carga y, si falla, muestra el error.
 - `node pruebas/tecnicas.js`: comprueba que no falte ningún texto ni dibujo.
 - `python3 pruebas/hoja.py ogoshi uchimata`: arma una hoja con esos dibujos en `/tmp/hoja.png` (necesita Chrome). Con `todas`, todos.

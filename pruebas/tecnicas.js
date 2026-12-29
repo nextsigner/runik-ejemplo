@@ -2,6 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert')
 const c = {}; vm.createContext(c)
 for (const f of ['figura.js', 'poses.js', 'tecnicas.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/^\.pragma.*$/m, ''), c)
+for (const z in c.ORDEN) for (const q of 'tu') for (const n of ['b1', 'b2', 'p1', 'p2', 't', 'c']) assert.strictEqual(c.ORDEN[z].split(' ').filter(x => x === q + n).length, 1, 'orden ' + z + ': ' + q + n)
 const usadas = c.CINTURONES.flatMap((x, i) => c.lista(i))
 assert.strictEqual(new Set(usadas).size, usadas.length, 'técnica repetida')
 assert.deepStrictEqual([...usadas].sort(), Object.keys(c.T).sort()); assert.deepStrictEqual([...usadas].sort(), Object.keys(c.P).sort())

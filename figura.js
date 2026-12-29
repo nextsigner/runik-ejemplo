@@ -9,7 +9,49 @@
 //         Con un tercer valor 1 el codo o la rodilla dobla para el otro lado: [x, y, 1]
 //   opciones: f hacia dónde mira (1 derecha, -1 izquierda), w ancho de hombros (3 de costado, 14 de frente),
 //             v "l" de costado, "f" de frente, "e" de espaldas; c [x, y] cabeza
-// Una escena es {t: tori, u: uke, a: flechas, pt: contactos, o: quién va adelante ("t" o "u"), arriba: vista desde arriba}
+// Una escena es {t: tori, u: uke, a: flechas, pt: contactos, z: orden de las capas, arriba: vista desde arriba}
+
+// ---------- Profundidad ----------
+// Cada orden va de lo más lejano a lo más cercano. La primera letra es de quién es la parte (t tori, u uke) y el resto, cuál:
+// b1 b2 brazos, p1 p2 piernas, t torso, c cabeza, m1 m2 solo la mano (para que se vea el agarre encima de la manga).
+// Qué orden lleva cada dibujo está en CAPAS, al final de poses.js.
+var ORDEN = {
+    // De frente a uke, o con la pierna por afuera: tori adelante
+    tori: "tb1 tp1 ub1 up1 ut up2 uc ub2 tt tp2 tc tb2",
+    // La pierna de tori entra entre las de uke: queda detrás de la pierna cercana de uke
+    adentro: "tb1 tp1 ub1 up1 tp2 ut up2 uc ub2 tt tc tb2",
+    // La pierna de tori queda debajo o detrás de uke, que cae encima
+    debajo: "tb1 tp1 tp2 ub1 up1 ut up2 uc ub2 tt tc tb2",
+    // Tori de espaldas a uke, que lo tapa: se ve la mano de tori sobre la manga
+    espaldas: "ub1 up1 tb1 tp1 tt tp2 tc tb2 ut up2 uc ub2 tm2",
+    // Igual, con la pierna de tori cruzada por delante o por afuera de las de uke
+    pierna: "ub1 up1 tb1 tp1 tt tc tb2 ut up2 uc ub2 tp2 tm2",
+    // Igual, con la pierna de tori entre las de uke
+    entre: "ub1 up1 tb1 tp1 tt tc tb2 tp2 ut up2 uc ub2 tm2",
+    // Uke pasa por delante de tori, que lo sujeta con el brazo cercano
+    uke: "tb1 tp1 tt tp2 tc ub1 up1 ut up2 uc ub2 tb2",
+    // Igual, y la pierna de tori traba por afuera
+    traba: "tb1 tp1 tt tc ub1 up1 ut up2 uc ub2 tp2 tb2",
+    // Uke cae por delante, por encima de la pierna que le frena los pies
+    frena: "tb1 tp1 tt tc ub1 up1 up2 tp2 ut uc ub2 tb2",
+    // Uke pasa por encima de tori y la pierna de tori lo levanta por adentro
+    levanta: "tb1 tp1 tt tc ub1 up1 tp2 ut up2 uc ub2 tb2",
+    // Uke atravesado sobre los hombros: la cabeza de tori adelante del cuerpo, el brazo y la pierna de uke colgando adelante
+    hombros: "tb1 tp1 ub1 up1 ut tt tp2 tc uc up2 ub2 tb2",
+    // Tori detrás de uke, con los brazos alrededor del cuello
+    cuello: "tp1 tt tc ub1 up1 ut up2 uc ub2 tp2 tb1 tb2",
+    // ---- Vistas desde arriba: primero lo que está contra el tatami ----
+    encima: "ub1 up1 ut up2 uc ub2 tb1 tp1 tt tp2 tc tb2",
+    // El brazo 1 pasa por debajo del cuello o del hombro de uke
+    brazoDebajo: "tb1 ub1 up1 ut up2 uc ub2 tp1 tt tp2 tc tb2",
+    brazosDebajo: "tb1 tb2 ub1 up1 ut up2 uc ub2 tp1 tt tp2 tc tm1 tm2",
+    // El brazo 2 pasa por debajo del brazo de uke, que queda trabado
+    llave: "ub1 up1 ut up2 uc tp1 tt tp2 tc tb2 ub2 tb1 tm2",
+    // El brazo de uke queda sobre el cuerpo o el muslo de tori
+    brazoEntre: "up1 ut up2 uc ub2 tt tc ub1 tp1 tp2 tb1 tb2",
+    brazoSobre: "up1 ut up2 uc ub2 tb1 tp1 tt tp2 tc tb2 ub1 tm2"
+}
+
 var MUSLO = 41, PANTORRILLA = 42, BRAZO = 27, ANTEBRAZO = 29
 
 function suma(a, b, k) { return [a[0] + b[0] * k, a[1] + b[1] * k] }
@@ -79,14 +121,14 @@ function resolver(e) {
         }
     }
     segunda.forEach(function (s) { brazo(s[0], s[1], s[2]) })
-    return { t: t, u: u, a: e.a || [], pt: e.pt || [], o: e.o || "t", arriba: !!e.arriba }
+    return { t: t, u: u, a: e.a || [], pt: e.pt || [], z: e.z || (e.arriba ? "encima" : "tori"), arriba: !!e.arriba }
 }
 // Entre una escena y la siguiente, para que se vea el movimiento
 var PUNTOS = ["c", "n", "h1", "h2", "k1", "k2", "cab", "r1", "r2", "p1", "p2", "co1", "co2", "m1", "m2"]
 function entre(A, B, t) {
     if (t <= 0) return A
     if (t >= 1 || !A.u !== !B.u || A.arriba !== B.arriba) return B
-    var r = { a: [], pt: [], o: t < 0.5 ? A.o : B.o, arriba: A.arriba }
+    var r = { a: [], pt: [], z: t < 0.5 ? A.z : B.z, arriba: A.arriba }
     ;["t", "u"].forEach(function (x) {
         if (!A[x]) { r[x] = null; return }
         var a = A[x], b = B[x], n = { f: t < 0.5 ? a.f : b.f, v: t < 0.5 ? a.v : b.v }
@@ -127,8 +169,9 @@ function dibBrazo(x, b, i, ropa) {
     var c = b["co" + i], m = b["m" + i], fin = suma(m, unidad(c, m), -7)
     linea(x, [fin, m], 11, BORDE); linea(x, [fin, m], 7, PIEL)
     miembro(x, b["h" + i], c, fin, 13, i === 1 ? ropa.sombra : ropa.luz)
-    circulo(x, m, 6.5, BORDE); circulo(x, m, 4.8, PIEL)
+    dibMano(x, b, i)
 }
+function dibMano(x, b, i) { circulo(x, b["m" + i], 6.5, BORDE); circulo(x, b["m" + i], 4.8, PIEL) }
 function dibTorso(x, b, ropa, cinturon) {
     var falda1 = suma(b.k1, b.up, -7), falda2 = suma(b.k2, b.up, -7), P = [b.h1, b.h2, falda2, falda1, b.h1]
     linea(x, P, 24, BORDE); linea(x, P, 20, ropa.luz)
@@ -190,19 +233,16 @@ function dibujar(x, e, w, h, cinturon) {
         x.fillStyle = "#0f3d2a"; x.fillRect(-X, -20, X * 2, 18)
         linea(x, [[-X, -2], [X, -2]], 2.5, "#37a273")
     }
-    var F = e.o === "u" ? "u" : "t", A = F === "t" ? "u" : "t"
-    if (!e[F]) F = "t"
-    if (F === A || !e[A]) A = ""
     var col = { t: cinturon, u: "#b3261e" }
-    dibBrazo(x, e[F], 1, ROPA[F]); dibPierna(x, e[F], 1, ROPA[F], e.arriba)
-    if (A) {
-        dibBrazo(x, e[A], 1, ROPA[A]); dibPierna(x, e[A], 1, ROPA[A], e.arriba)
-        dibTorso(x, e[A], ROPA[A], col[A]); dibPierna(x, e[A], 2, ROPA[A], e.arriba); dibCabeza(x, e[A])
-        if (!e.arriba) dibBrazo(x, e[A], 2, ROPA[A])
-        else dibBrazo(x, e[A], 2, ROPA[A])
-    }
-    if (e.arriba) { dibBrazo(x, e[F], 1, ROPA[F]); dibPierna(x, e[F], 1, ROPA[F], true) }
-    dibTorso(x, e[F], ROPA[F], col[F]); dibPierna(x, e[F], 2, ROPA[F], e.arriba); dibCabeza(x, e[F]); dibBrazo(x, e[F], 2, ROPA[F])
+    ORDEN[e.z].split(" ").forEach(function (parte) {
+        var q = parte.charAt(0), que = parte.charAt(1), n = Number(parte.charAt(2)), b = e[q]
+        if (!b) return
+        if (que === "b") dibBrazo(x, b, n, ROPA[q])
+        else if (que === "m") dibMano(x, b, n)
+        else if (que === "p") dibPierna(x, b, n, ROPA[q], e.arriba)
+        else if (que === "t") dibTorso(x, b, ROPA[q], col[q])
+        else dibCabeza(x, b)
+    })
     e.pt.forEach(function (p) { x.lineWidth = 6.5; x.strokeStyle = BORDE; x.beginPath(); x.arc(p[0], p[1], 9, 0, 6.3, false); x.stroke(); x.lineWidth = 3.5; x.strokeStyle = "#ff4b3e"; x.beginPath(); x.arc(p[0], p[1], 9, 0, 6.3, false); x.stroke() })
     e.a.forEach(function (a) { flecha(x, a) })
     x.restore()
