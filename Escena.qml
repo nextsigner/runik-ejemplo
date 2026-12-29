@@ -3,6 +3,7 @@ import QtQuick3D
 import "esqueleto.js" as Esq
 import "movimientos.js" as Mov
 import "flechas.js" as Flechas
+import "ajustes.js" as Ajustes
 
 // Los dos judocas en 3D, en movimiento. Se gira con un dedo y se acerca con dos.
 // Repite la fase elegida; con "completa" repite la técnica entera, de corrido.
@@ -217,7 +218,7 @@ Item {
             Model { property bool rojo: false; source: "#Cone"; visible: false; castsShadows: false; scale: Qt.vector3d(0.13, 0.15, 0.13); materials: [ rojo ? matRojo : matAmarillo ] }
         }
     }
-    Component.onCompleted: if (peli) { ponerFlechas(); dibujar(true) }
+    Component.onCompleted: Mov.ponerAjustes(Ajustes.A)
 
     // Un dedo gira, dos acercan. Con mouse: arrastrar y la rueda.
     MultiPointTouchArea {

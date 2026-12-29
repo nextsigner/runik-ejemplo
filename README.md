@@ -53,6 +53,9 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - `esqueleto.js`: el cuerpo. Rodillas y codos son bisagras con tope, así que no pueden doblarse para el lado equivocado, y las
   manos quedan prendidas de la solapa o de la manga mientras los dos se mueven. También hace el movimiento entre una pose y otra, a
   60 posturas por segundo, con cada parte del cuerpo a su propio tiempo.
+- `ajustes.js`: correcciones para que los cuerpos no se atraviesen. Después de tocar los movimientos se rehace con
+  `node herramientas/ajustar.js`, que tarda un minuto, y recién después las flechas. `node pruebas/choques.js` muestra, de peor a
+  mejor, qué partes se siguen metiendo una en otra y en qué momento.
 - `flechas.js`: los recorridos marcados. Se rehace con `node herramientas/flechas.js` después de tocar los movimientos.
 - `Escena.qml`: la escena en QtQuick3D, la cámara y las flechas.
 - `cuerpo/`: las piezas del judoca (formato `.mesh`), hechas con `python3 herramientas/judoca.py`. No hay modelos de terceros.

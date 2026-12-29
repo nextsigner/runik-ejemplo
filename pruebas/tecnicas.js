@@ -4,6 +4,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert')
 const lee = (...L) => { const c = {}; vm.createContext(c); for (const f of L) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/^\.(pragma|import).*$/gm, ''), c); return c }
 const c = lee('tecnicas.js'), E = lee('esqueleto.js'), M = lee('movimientos.js'), v = process.argv.includes('-v')
+if (fs.existsSync(path.join(__dirname, '..', 'ajustes.js'))) M.ajustes = lee('ajustes.js').A
 const usadas = c.CINTURONES.flatMap((x, i) => c.lista(i))
 assert.strictEqual(new Set(usadas).size, usadas.length, 'técnica repetida')
 assert.deepStrictEqual([...usadas].sort(), Object.keys(c.T).sort()); assert.deepStrictEqual([...usadas].sort(), Object.keys(M.M).sort())

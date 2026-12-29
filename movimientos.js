@@ -75,61 +75,76 @@ function haciaAtras(q) {
 
 var M = {}
 // ================= Lanzamientos de cadera y de mano, girando de espaldas =================
-var BRAZO_LARGO = { md: m(26, 126, 14), mi: ag("espD") }
-// Entrada de espaldas: primero cruza el pie derecho, después gira y baja
-function giro(t, u, medio) {
-    return [{ d: 0.5, t: con({ p: [16, 88, 6], g: 96, i: 4, r: 0, e: [4, 0, 0], c: [0, 0, 30], pd: s(-2, 15, 60, 20), pi: s(34, 12, 110, 30) }, medio), u: { p: [-24, 98, 0], i: 12 } },
-        { d: 0.55, h: 0.7, t: t, u: con({ p: [-27, 98, 0], g: 0, i: 15, r: 0, e: [4, 0, 0], c: [4, 0, 0], pd: s(-32, 11, 0, 40), pi: s(-32, -11, 0, 40), md: m(26, 126, 14), mi: l(26, -6, 22) }, u) }]
+// Entrada de espaldas en cuatro claves, para que se vea por dónde va cada brazo:
+//   1 el pie derecho entra delante del derecho de uke, y las manos lo levantan;  2 medio giro, con el brazo derecho entrando;
+//   3 el pie izquierdo va atrás y el brazo llega a su lugar;  4 la cadera baja y toma contacto
+// t, u: la posición final. ent: cambios del medio giro, sobre todo por dónde entra la mano derecha
+var DESPEGA = { pd: s(-31, 11, 0, 40), pi: s(-31, -11, 0, 40) }
+function giro(t, u, ent) {
+    var fin = con({ p: [-27, 98, 0], g: 0, i: 15, r: 0, e: [4, 0, 0], c: [4, 0, 0], pd: DESPEGA.pd, pi: DESPEGA.pi, md: m(36, Math.max(108, t.p[1] + 40), 15), mi: o("pecho", -6, 15, -13) }, u)
+    var e = t.e || [0, 0, 0], pd = t.pd.s ? t.pd : s(-3, 14, 40, 10)
+    return [
+        { d: 0.5, t: { p: [25, 89, 3], g: 155, i: 2, r: 0, e: [2, 0, 6], c: [-4, 0, 10], pd: s(-1, 13, 110, 12), pi: s(38, 12), mi: ag("manD", { co: 55 }) }, u: { p: [-23, 98, 0], i: 13, md: m(14, 134, 19), mi: ag("manD") } },
+        { d: 0.45, t: con({ p: [15, 88, -1], g: 104, i: 3, e: [3, 0, e[2] * 0.4], c: [0, 0, 28], pd: s(-2, 14, 62, 18), pi: s(28, 8, 128, 26), mi: ag("manD", { co: 60 }) }, ent), u: { p: [-25, 98, 0], i: 14, md: m(20, 134, 19), mi: con(fin.mi) } },
+        { d: 0.45, t: { p: [(t.p[0] + 10) / 2, (t.p[1] + 88) / 2, (t.p[2] - 2) / 2], g: t.g + 38, i: t.i * 0.6, r: t.r * 0.5, e: [e[0] * 0.6, e[1] * 0.5, e[2]], c: [0, 0, 36], pd: pd, pi: s((t.pi.s || [6])[0] + 5, (t.pi.s || [0, -12])[1] + 4, (t.pi.g || 0) + 34, 24), md: t.md, mi: t.mi }, u: con(fin, { i: fin.i - 2, md: m(30, (fin.md.m[1] + 134) / 2, 18) }) },
+        { d: 0.45, h: 0.8, t: t, u: fin }]
 }
-var DE_CADERA = { p: [-2, 77, 2], g: 14, i: 12, r: 0, e: [12, 0, -34], c: [0, 0, 45], pd: s(-6, 17, 14), pi: s(-4, -13, 2), mi: "munD" }
-M.ogoshi = { k: [adelante(), giro(con(DE_CADERA, { md: o("pelvis", 10, 13, -14, { co: 60 }) }), null, { md: o("pelvis", 10, 13, -14, { co: 60 }) }),
-    porArriba({ t1: { md: o("pelvis", 6, 13, -14), e: [16, 0, -20] }, t2: { md: o("pelvis", 0, 13, -14), e: [26, 0, 0] } })], pt: [[], ["u.pelvis"], []], fl: [["t.manoI"], ["t.pieI"], ["u.cabeza"]] }
-M.ukigoshi = { k: [esquina(), giro(con(DE_CADERA, { p: [0, 86, 8], g: 30, i: 4, e: [6, 0, -40], pd: s(-2, 20, 30), pi: s(10, -8, 20), md: o("pelvis", 10, 13, -14, { co: 60 }) }), { p: [-26, 97, 2], i: 10 }, { md: o("pelvis", 10, 13, -14, { co: 60 }) }),
-    porArriba({ t1: { p: [0, 89, 4], g: 0, i: 24, r: 0, md: o("pelvis", 6, 13, -14), e: [14, 0, -10], pd: s(-2, 18, 0), pi: s(4, -12, -20) }, u1: { p: [-10, 113, 8], i: 62, r: 20 },
-        t2: { p: [-2, 89, 0], g: -20, i: 36, md: o("pelvis", 0, 13, -14), e: [22, 0, 10] }, u2: { p: [36, 108, 4], r: 10 }, t3: { g: -14 } })], pt: [[], ["u.pelvis"], []], fl: [["t.manoI"], ["t.pieI"], ["u.cabeza"]] }
-M.koshiguruma = { k: [adelante(), giro(con(DE_CADERA, { p: [-3, 80, 6], g: 6, md: o("cuello", 4, 3, -9, { co: 50 }), pd: s(-6, 21, 10), pi: s(-4, -9, -4) }), null, { md: o("cuello", 5, 3, -9, { co: 60 }) }),
-    porArriba({ t1: { md: o("cuello", 4, 3, -9), e: [16, 0, -10] }, t2: { md: o("cuello", 0, 3, -9) } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
-M.tsurigoshi = { k: [adelante(), giro(con(DE_CADERA, { md: o("pelvis", 2, 9, -15, { co: 55 }) }), null, { md: o("pelvis", 4, 9, -15, { co: 60 }) }),
-    porArriba({ t1: { md: o("pelvis", 2, 9, -15), e: [16, 0, -20] }, t2: { md: o("pelvis", 0, 9, -15), e: [26, 0, 0] } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
-M.tsurikomigoshi = { k: [adelante(), giro({ p: [2, 62, 2], g: 4, i: 4, r: 0, e: [2, 0, -14], c: [0, 0, 30], pd: s(-2, 17, 10), pi: s(0, -13, -6), md: ag("altI", { co: 70 }), mi: "munD" }, { p: [-26, 99, 0], i: 10, md: m(34, 120, 8) }, { md: ag("altI", { co: 60 }) }),
-    porArriba({ t1: { md: ag("altI") }, t2: { md: ag("altI") } })], pt: [[], ["t.pelvis"], []], fl: [["t.manoD"], ["t.pelvis"], ["u.cabeza"]] }
-var SEOI = { p: [-1, 70, 0], g: 0, i: 14, r: 0, e: [14, 0, 4], c: [4, 0, 14], pd: s(-6, 15, 6), pi: s(-4, -14, -6), mi: ag("munD") }
-M.moroteseoi = { k: [adelante(), giro(con(SEOI, { md: m(6, 134, 6, { co: 95 }) }), { md: m(34, 122, 4) }, { md: "solI" }),
-    porArriba({ t1: { md: m(26, 116, 6, { co: 80 }) }, u1: { md: m(48, 98, 0) }, t2: { md: m(38, 74, 4, { co: 60 }) } })], pt: [[], ["t.brazoD"], []], fl: [["t.manoI"], ["t.pelvis"], ["u.cabeza"]] }
-M.ipponseoi = { k: [[con(adelante()[0], { t: con(adelante()[0].t, { md: m(-4, 122, -4) }) })], giro(con(SEOI, { md: o("brazoD", 4, -14, 7, { co: 20 }) }), { md: m(34, 122, 6) }, { md: m(-2, 134, 18) }),
-    porArriba({ t1: { md: o("brazoD", 4, -14, 7, { co: 20 }) }, u1: { md: m(48, 98, 0) }, t2: { md: o("brazoD", 4, -14, 7) } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
-M.sodetsurikomi = { ini: { t: con(PIE.t, { md: "munI" }), u: con(PIE.u, { md: "solI", mi: l(16, 2, 38) }) }, k: [[con(adelante()[0], { t: con(adelante()[0].t, { md: "munI" }) })],
-    giro(con(SEOI, { p: [1, 66, 0], md: ag("munI", { co: 60 }) }), { md: m(34, 118, 2), mi: m(4, 166, 12) }, { md: "munI" }),
-    porArriba({ t1: { md: "munI" }, u1: { mi: m(34, 118, 16) }, t2: { md: "munI" }, u2: { mi: m(48, 84, 16) } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
-M.taiotoshi = { k: [esquina(), giro({ p: [32, 79, -5], g: -4, i: 0, r: 0, e: [4, 0, -24], c: [0, 0, 35], pd: s(-16, 27, 10, 30), pi: s(44, -27, -16), md: ag("solI", { co: 55 }), mi: ag("munD", { co: 60 }) }, { p: [-28, 97, 3], i: 14, r: 5, pi: s(-42, -11, 0, 50), md: m(32, 130, 0) }, { g: 110, md: "solI", p: [22, 88, 4] }),
-    porArriba({ t1: { p: [28, 74, -5], g: -8, i: 14, e: [14, 0, 6], pd: s(-16, 27, 10, 40), pi: s(44, -27, -16), md: "solI" }, u1: { p: [-10, 98, 10], i: 62, pd: l(-10, -84, -6), md: m(48, 90, -10) },
-        t2: { p: [28, 76, -6], g: -14, i: 20, e: [22, 0, 14], md: "solI" }, u2: { p: [36, 92, 10], md: m(58, 60, -12) }, t3: { p: [24, 76, -6], g: -6, i: 34, pd: s(-14, 27, 10, 40), pi: s(38, -27, -12) }, u3: tendido(106, 16, 8, 270, { md: m(62, 54, 8) }) })],
+// Media espalda: la cadera cruza y el pecho queda abierto, con el costado derecho pegado al pecho de uke
+var DE_CADERA = { p: [1, 77, -5], g: 28, i: 12, r: -6, e: [8, -4, -36], c: [0, 0, 40], pd: s(-7, 15, 18), pi: s(-3, -17, 8), mi: ag("manD", { co: 50 }) }
+// Dónde va la mano derecha. Rodeando la cintura por debajo de la axila izquierda de uke; en su solapa izquierda, con el codo contra
+// esa misma axila; alrededor del cuello, por encima del hombro izquierdo
+var CINTURA = o("pelvis", -1, 15, -14, { co: 60 }), SOLAPA = o("pecho", 6, 20, 13, { cp: [-0.6, -1, -0.5] }), CUELLO = o("cuello", -5, 3, -9, { co: 70 })
+var ENTRA_CINTURA = { md: o("pecho", 25, 0, 4, { co: 30 }) }, ENTRA_CUELLO = { md: o("cuello", 20, 6, 4, { co: 70 }) }, ENTRA_SOLAPA = { md: SOLAPA }
+M.ogoshi = { cam: [40, 13, 380, 82], k: [adelante(), giro(con(DE_CADERA, { md: CINTURA }), null, ENTRA_CINTURA),
+    porArriba({ t1: { md: CINTURA, e: [16, 0, -24] }, t2: { md: CINTURA, e: [26, 0, 0] } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.ukigoshi = { cam: [40, 13, 380, 82], k: [esquina(), giro(con(DE_CADERA, { p: [2, 87, 0], g: 42, i: 3, r: 0, e: [5, 0, -36], pd: s(-4, 18, 30), pi: s(12, -10, 40), md: CINTURA }), { p: [-26, 97, 2], i: 10 }, ENTRA_CINTURA),
+    porArriba({ t1: { p: [0, 89, 0], g: 8, i: 24, r: 0, md: CINTURA, e: [14, 0, -16], pd: s(-4, 18, 10), pi: s(6, -12, -10) }, u1: { p: [-10, 113, 6], i: 62, r: 20 },
+        t2: { p: [-2, 89, 0], g: -16, i: 36, md: CINTURA, e: [22, 0, 10] }, u2: { p: [36, 108, 4], r: 10 }, t3: { g: -14 } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.koshiguruma = { cam: [40, 13, 380, 86], k: [adelante(), giro(con(DE_CADERA, { p: [0, 81, 3], g: 14, e: [8, 0, -30], md: CUELLO, pd: s(-6, 21, 10), pi: s(-4, -10, 0) }), null, ENTRA_CUELLO),
+    porArriba({ t1: { md: CUELLO, e: [16, 0, -16] }, t2: { md: CUELLO } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.tsurigoshi = { cam: [40, 13, 380, 82], k: [adelante(), giro(con(DE_CADERA, { md: o("pelvis", 1, 9, -15, { co: 60 }) }), null, ENTRA_CINTURA),
+    porArriba({ t1: { md: o("pelvis", 1, 9, -15, { co: 60 }), e: [16, 0, -24] }, t2: { md: o("pelvis", 1, 9, -15, { co: 60 }), e: [26, 0, 0] } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.tsurikomigoshi = { cam: [46, 12, 360, 84], k: [adelante(), giro(con(DE_CADERA, { p: [2, 63, -5], g: 24, i: 3, r: -5, e: [2, -4, -38], c: [-6, 0, 30], pd: s(-4, 15, 18), pi: s(1, -17, 6), md: SOLAPA }), { p: [-26, 99, 0], i: 9 }, ENTRA_SOLAPA),
+    porArriba({ t1: { md: SOLAPA, e: [14, 0, -24] }, t2: { md: SOLAPA } })], pt: [[], ["t.brazoD"], []], fl: [["t.manoD"], ["t.manoD", "t.pelvis"], ["u.cabeza"]] }
+// Seoi: espalda entera contra el pecho de uke, y el codo derecho en la axila DERECHA de uke
+var SEOI = { p: [0, 70, 0], g: 0, i: 14, r: 0, e: [14, 0, 0], c: [6, 0, 18], pd: s(-6, 15, 6), pi: s(-4, -14, -6), mi: ag("munD") }
+var CODO_AXILA = o("pecho", -8, 20, 14, { cp: [-1, -0.5, -0.3] }), ABRAZA = o("brazoD", -9, -9, 1, { cp: [-1, -0.1, -0.2] })
+M.moroteseoi = { cam: [30, 13, 380, 82], k: [adelante(), giro(con(SEOI, { p: [3, 64, 0], md: CODO_AXILA }), { i: 20, md: m(38, 112, 6) }, { md: o("pecho", -4, 14, 16, { cp: [-1, -0.6, 0.1] }) }),
+    porArriba({ t1: { md: CODO_AXILA }, u1: { md: m(48, 98, 0) }, t2: { md: CODO_AXILA } })], pt: [[], ["t.brazoD"], []], fl: [["t.manoI"], ["t.pelvis"], ["u.cabeza"]] }
+M.ipponseoi = { cam: [30, 13, 380, 82], k: [[con(adelante()[0], { t: con(adelante()[0].t, { md: m(-4, 122, -4) }) })], giro(con(SEOI, { md: ABRAZA }), { md: m(38, 112, 8) }, { md: m(-8, 118, 36, { cp: [-1, -0.4, 0] }) }),
+    porArriba({ t1: { md: ABRAZA }, u1: { md: m(48, 98, 0) }, t2: { md: ABRAZA } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.sodetsurikomi = { cam: [42, 12, 370, 90], ini: { t: con(PIE.t, { md: "munI" }), u: con(PIE.u, { md: "solI", mi: l(16, 2, 38) }) }, k: [[con(adelante()[0], { t: con(adelante()[0].t, { md: "munI" }) })],
+    giro(con(DE_CADERA, { p: [2, 66, -4], g: 20, i: 4, e: [4, 0, -30], md: ag("munI", { co: 30 }) }), { mi: m(-2, 170, -16) }, { md: "munI" }),
+    porArriba({ t1: { md: "munI" }, u1: { mi: m(22, 146, -16) }, t2: { md: "munI" }, u2: { mi: m(44, 84, -14) } })], pt: [[], ["t.manoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
+M.taiotoshi = { k: [esquina(), giro({ p: [32, 79, -5], g: -4, i: 0, r: 0, e: [4, 0, -40], c: [0, 0, 40], pd: s(-16, 27, 10, 30), pi: s(44, -27, -16), md: SOLAPA, mi: ag("munD", { co: 60 }) }, { p: [-28, 97, 3], i: 14, r: 5, pi: s(-42, -11, 0, 50), md: m(36, 130, -2) }, { p: [22, 88, 0], md: SOLAPA }),
+    porArriba({ t1: { p: [28, 74, -5], g: -8, i: 14, e: [14, 0, 6], pd: s(-16, 27, 10, 40), pi: s(44, -27, -16), md: SOLAPA }, u1: { p: [-10, 98, 10], i: 62, pd: l(-10, -84, -6), md: m(48, 90, -10) },
+        t2: { p: [28, 76, -6], g: -14, i: 20, e: [22, 0, 14], md: SOLAPA }, u2: { p: [36, 92, 10], md: m(58, 60, -12) }, t3: { p: [24, 76, -6], g: -6, i: 34, pd: s(-14, 27, 10, 40), pi: s(38, -27, -12) }, u3: tendido(106, 16, 8, 270, { md: m(62, 54, 8) }) })],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["t.manoI", "u.cabeza"]] }
-M.seoiotoshi = { k: [adelante(), giro({ p: [8, 50, -2], g: 0, i: 16, r: 0, e: [14, 0, 6], c: [4, 0, 14], pd: s(-14, 27, 14, 34), pi: m(-22, 9, -16, { pf: 10, ro: 0 }), md: m(16, 112, 6, { co: 95 }), mi: "munD" }, { p: [-26, 92, 0], i: 28, e: [14, 0, 0], md: m(42, 100, 2) }, { md: "solI" }),
-    porArriba({ t1: { p: [10, 50, -2], i: 40, pd: s(-14, 27, 14, 34), pi: m(-22, 9, -16, { pf: 10, ro: 0 }), md: m(38, 80, 6, { co: 80 }) }, u1: { p: [-8, 98, 4], i: 84, md: m(56, 66, 0) }, t2: { p: [10, 50, -2], i: 50, md: m(44, 50, 6) }, u2: { p: [34, 92, 6], md: m(60, 44, -4) },
+M.seoiotoshi = { k: [adelante(), giro({ p: [8, 50, -2], g: 0, i: 16, r: 0, e: [14, 0, 6], c: [4, 0, 14], pd: s(-14, 27, 14, 34), pi: m(-22, 9, -16, { pf: 10, ro: 0 }), md: CODO_AXILA, mi: "munD" }, { p: [-26, 92, 0], i: 28, e: [14, 0, 0], md: m(42, 100, 2) }, { md: o("pecho", -4, 14, 16, { cp: [-1, -0.6, 0.1] }) }),
+    porArriba({ t1: { p: [10, 50, -2], i: 40, pd: s(-14, 27, 14, 34), pi: m(-22, 9, -16, { pf: 10, ro: 0 }), md: CODO_AXILA }, u1: { p: [-8, 98, 4], i: 84, md: m(56, 66, 0) }, t2: { p: [10, 50, -2], i: 50, md: CODO_AXILA }, u2: { p: [34, 92, 6], md: m(60, 44, -4) },
         t3: { p: [8, 50, -2], i: 30, e: [26, 0, 4], pd: s(-14, 27, 14, 34), pi: m(-22, 9, -16, { pf: 10, ro: 0 }) }, u3: tendido(96, 8, 4, 270, { md: m(48, 46, 2) }) })], pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["u.cabeza"]] }
 // ---------- Con una pierna: tori se para sobre la izquierda ----------
-var UNA = { p: [2, 87, 0], g: 12, i: 10, r: 0, e: [10, 0, -34], c: [0, 0, 50], pi: s(0, -5, 0), mi: "munD", md: ag("altI", { co: 60 }) }
+var UNA = { p: [3, 87, -3], g: 24, i: 8, r: -4, e: [8, -3, -38], c: [0, 0, 45], pi: s(1, -8, 4), mi: ag("manD", { co: 50 }), md: SOLAPA }
 function barrida(t1, t2, u1, u2, t3, u3) {
-    return porArriba({ t1: con({ p: [4, 88, 0], g: 0, i: 38, e: [16, 0, -10], c: [0, 0, 45], pi: s(4, -5, -12), md: "altI" }, t1), u1: con({ p: [-10, 116, 6], i: 66, r: 8 }, u1),
-        t2: con({ p: [4, 88, -2], g: -12, i: 58, e: [24, 0, 10], c: [0, 0, 30], md: "altI" }, t2), u2: con({ p: [34, 114, 10], md: m(56, 68, -14) }, u2),
+    return porArriba({ t1: con({ p: [4, 88, 0], g: 0, i: 38, e: [16, 0, -10], c: [0, 0, 45], pi: s(4, -7, -12), md: SOLAPA }, t1), u1: con({ p: [-10, 116, 6], i: 66, r: 8 }, u1),
+        t2: con({ p: [4, 88, -2], g: -12, i: 58, e: [24, 0, 10], c: [0, 0, 30], md: SOLAPA }, t2), u2: con({ p: [34, 114, 10], md: m(56, 68, -14) }, u2),
         t3: con({ p: [0, 87, -2], g: -8, pd: s(-6, 20, 0), pi: s(4, -8, -12) }, t3), u3: u3 })
 }
-M.haraigoshi = { k: [esquina(), giro(con(UNA, { pd: m(-10, 34, 26, { pf: 45 }) }), { p: [-25, 97, 3], i: 13 }, { md: "altI" }), barrida({ pd: m(-72, 54, 22, { pf: 50 }) }, { pd: m(-74, 106, 20, { pf: 50 }) })],
+M.haraigoshi = { cam: [40, 13, 390, 82], k: [esquina(), giro(con(UNA, { pd: m(-10, 34, 26, { pf: 45 }) }), { p: [-25, 97, 3], i: 13 }, ENTRA_SOLAPA), barrida({ pd: m(-72, 54, 22, { pf: 50 }) }, { pd: m(-74, 106, 20, { pf: 50 }) })],
     pt: [[], ["t.musloD"], []], fl: [["t.manoI"], ["t.pieI"], ["t.pieD"]] }
-M.uchimata = { k: [adelante(), giro(con(UNA, { p: [3, 86, -4], pi: s(4, -8, 0), pd: m(-18, 40, 0, { pf: 45 }) }), { p: [-27, 97, 0], i: 15, pd: s(-34, 17, 0, 40), pi: s(-34, -17, 0, 40) }, { md: "altI" }),
+M.uchimata = { cam: [40, 13, 390, 82], k: [adelante(), giro(con(UNA, { p: [3, 86, -4], pi: s(4, -8, 0), pd: m(-18, 40, 0, { pf: 45 }) }), { p: [-27, 97, 0], i: 15, pd: s(-34, 17, 0, 40), pi: s(-34, -17, 0, 40) }, ENTRA_SOLAPA),
     barrida({ pd: m(-68, 70, -4, { pf: 50 }) }, { p: [4, 88, -4], pd: m(-54, 148, -2, { pf: 50 }), i: 74 }, { pi: l(26, -76, -30), pd: l(-14, -84, -4) }, { pi: l(26, -70, 6) })],
     pt: [[], ["t.musloD"], []], fl: [["t.manoI"], ["t.pieI"], ["t.pieD"]] }
-M.hanegoshi = { k: [adelante(), giro(con(UNA, { p: [1, 80, 0], pd: m(-22, 34, 12, { ro: 60, pf: 40 }) }), { p: [-27, 98, 0], i: 14 }, { md: "altI" }), barrida({ pd: m(-32, 66, 8, { ro: 60, pf: 40 }) }, { pd: m(-46, 100, 10, { ro: 50, pf: 40 }) }, { p: [-10, 121, 4] }, { p: [34, 120, 8] })],
+M.hanegoshi = { cam: [40, 13, 390, 82], k: [adelante(), giro(con(UNA, { p: [1, 80, 0], pd: m(-22, 34, 12, { ro: 60, pf: 40 }) }), { p: [-27, 98, 0], i: 14 }, ENTRA_SOLAPA), barrida({ pd: m(-32, 66, 8, { ro: 60, pf: 40 }) }, { pd: m(-46, 100, 10, { ro: 50, pf: 40 }) }, { p: [-10, 121, 4] }, { p: [34, 120, 8] })],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieI"], ["t.pieD"]] }
-M.ashiguruma = { cam: [48, 13, 400, 80], k: [esquina(), giro(con(UNA, { p: [4, 88, -20], g: 4, i: 4, r: -10, pi: s(8, -26, -4), pd: m(-10, 50, 60, { pf: 45, ro: 0 }), md: ag("solI", { co: 60 }) }), { p: [-27, 97, 3], i: 14, md: m(36, 128, 2) }, { md: "solI", p: [18, 90, -6] }),
-    barrida({ p: [6, 89, -20], g: -8, i: 22, r: -8, pd: m(-14, 50, 60, { pf: 45, ro: 0 }), pi: s(10, -26, -16), md: "solI" }, { p: [6, 89, -20], g: -20, i: 36, r: -8, pd: m(-22, 52, 58, { pf: 45, ro: 0 }), md: "solI" }, { p: [-14, 100, 12], i: 62, md: m(50, 92, -10) }, { p: [30, 98, 4], md: m(44, 76, -20) }, { p: [8, 87, -14], pi: s(12, -26, -16), pd: s(4, 12, 0), r: 0 }, tendido(88, -8, 0, 270, { md: m(42, 58, -10) }))],
+M.ashiguruma = { cam: [48, 13, 400, 80], k: [esquina(), giro(con(UNA, { p: [4, 88, -20], g: 4, i: 4, r: -10, pi: s(8, -26, -4), pd: m(-10, 50, 60, { pf: 45, ro: 0 }), md: SOLAPA }), { p: [-27, 97, 3], i: 14, md: m(36, 128, 2) }, con(ENTRA_SOLAPA, { p: [18, 90, -6] })),
+    barrida({ p: [6, 89, -20], g: -8, i: 22, r: -8, pd: m(-14, 50, 60, { pf: 45, ro: 0 }), pi: s(10, -26, -16), md: SOLAPA }, { p: [6, 89, -20], g: -20, i: 36, r: -8, pd: m(-22, 52, 58, { pf: 45, ro: 0 }), md: SOLAPA }, { p: [-14, 100, 12], i: 62, md: m(50, 92, -10) }, { p: [30, 98, 4], md: m(44, 76, -20) }, { p: [8, 87, -14], pi: s(12, -26, -16), pd: s(4, 12, 0), r: 0 }, tendido(88, -8, 0, 270, { md: m(42, 58, -10) }))],
     pt: [[], ["u.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["t.manoI", "u.cabeza"]] }
-M.oguruma = { cam: [48, 13, 400, 80], k: [adelante(), giro(con(UNA, { p: [4, 89, -20], g: 4, i: 6, r: -14, pi: s(8, -26, -4), pd: m(-12, 68, 66, { pf: 45, ro: 0 }), md: ag("solI", { co: 60 }) }), { p: [-27, 98, 0], i: 14, md: m(36, 128, 2) }, { md: "solI", p: [18, 90, -6] }),
-    barrida({ p: [6, 90, -20], g: -6, i: 26, r: -14, pd: m(-16, 74, 66, { pf: 45, ro: 0 }), pi: s(10, -26, -16), md: "solI" }, { p: [6, 90, -20], g: -18, i: 42, r: -10, pd: m(-26, 78, 60, { pf: 45, ro: 0 }), md: "solI" }, { p: [-14, 112, 6], i: 68, md: m(50, 92, -10) }, { p: [30, 110, 2], md: m(44, 78, -20) }, { p: [8, 87, -14], pi: s(12, -26, -16), pd: s(4, 12, 0), r: 0 }, tendido(88, -8, 0, 270, { md: m(42, 58, -10) }))],
+M.oguruma = { cam: [48, 13, 400, 80], k: [adelante(), giro(con(UNA, { p: [4, 89, -20], g: 4, i: 6, r: -14, pi: s(8, -26, -4), pd: m(-12, 68, 66, { pf: 45, ro: 0 }), md: SOLAPA }), { p: [-27, 98, 0], i: 14, md: m(36, 128, 2) }, con(ENTRA_SOLAPA, { p: [18, 90, -6] })),
+    barrida({ p: [6, 90, -20], g: -6, i: 26, r: -14, pd: m(-16, 74, 66, { pf: 45, ro: 0 }), pi: s(10, -26, -16), md: SOLAPA }, { p: [6, 90, -20], g: -18, i: 42, r: -10, pd: m(-26, 78, 60, { pf: 45, ro: 0 }), md: SOLAPA }, { p: [-14, 112, 6], i: 68, md: m(50, 92, -10) }, { p: [30, 110, 2], md: m(44, 78, -20) }, { p: [8, 87, -14], pi: s(12, -26, -16), pd: s(4, 12, 0), r: 0 }, tendido(88, -8, 0, 270, { md: m(42, 58, -10) }))],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["t.manoI", "u.cabeza"]] }
-M.yamaarashi = { ini: { t: con(PIE.t, { md: "solD" }), u: PIE.u }, k: [[con(esquina()[0], { t: con(esquina()[0].t, { md: ag("solD", { co: 60 }) }) })], giro(con(UNA, { p: [3, 84, 0], g: 6, e: [10, 0, -14], md: ag("altD", { co: 80 }), pd: m(-14, 18, 28, { pf: 40 }) }), { p: [-26, 97, 3], i: 14 }, { md: "solD" }),
-    barrida({ pd: m(-60, 50, 26, { pf: 50 }), md: "altD" }, { pd: m(-76, 94, 22, { pf: 50 }), md: "altD" })], pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["t.pieD"]] }
+M.yamaarashi = { ini: { t: con(PIE.t, { md: "solD" }), u: PIE.u }, k: [[con(esquina()[0], { t: con(esquina()[0].t, { md: ag("solD", { co: 60 }) }) })], giro(con(UNA, { p: [3, 84, 0], g: 6, e: [10, 0, -14], md: o("pecho", -8, 19, 14, { cp: [-0.8, -1, 0] }), pd: m(-14, 18, 28, { pf: 40 }) }), { p: [-26, 97, 3], i: 14 }, { md: "solD" }),
+    barrida({ pd: m(-60, 50, 26, { pf: 50 }), md: o("pecho", -8, 19, 14, { cp: [-0.8, -1, 0] }) }, { pd: m(-76, 94, 22, { pf: 50 }), md: o("pecho", -8, 19, 14, { cp: [-0.8, -1, 0] }) })], pt: [[], ["t.piernaD"], []], fl: [["t.manoI"], ["t.pieD"], ["t.pieD"]] }
 // ---------- Envolviendo ----------
 var ENVUELVE = { md: m(36, 128, -8, { co: 40 }) }
 function rueda(t1, u1, pierna) {
@@ -137,23 +152,23 @@ function rueda(t1, u1, pierna) {
         { d: 0.45, h: 0.8, t: con({ p: [34, 24, -14], g: -40, i: 66, r: -50, e: [20, 0, 20], c: [20, 0, 0], pd: m(-14, 20, 20), pi: m(-10, 9, -22), md: m(92, 14, -30), mi: m(74, 22, -34) }, pierna), u: con({ p: [54, 78, 12], i: 190, e: [24, 0, 0], c: [26, 0, 0], md: m(78, 40, -16), pd: l(-10, -62, 40), pi: l(12, -52, 48) }, null) },
         { d: 0.35, h: 0.8, t: { p: [46, 24, -20], g: -30, i: 64, r: -60, pd: m(-20, 12, 12), pi: m(-14, 9, -24), mi: m(82, 20, -28), md: m(84, 26, 0) }, u: tendido(98, 14, 6, 270, { md: m(68, 38, -8) }) }]
 }
-M.sotomakikomi = { k: [adelante(), giro(con(SEOI, { p: [2, 80, 4], g: -4, i: 14, e: [10, 0, 10], pd: s(0, 24, 0), md: m(28, 128, -2, { co: 50 }), mi: ag("munD") }), { md: m(30, 116, -4) }, { md: m(4, 158, 24, AB) }), rueda({ pd: s(0, 24, 0), pi: s(2, -10, -10) })],
+M.sotomakikomi = { k: [adelante(), giro(con(SEOI, { p: [2, 80, 4], g: -4, i: 14, e: [10, 0, 10], pd: s(0, 24, 0), md: m(28, 128, -2, { co: 50 }), mi: ag("munD") }), { md: m(30, 116, -4) }, { md: m(2, 164, 26, AB) }), rueda({ pd: s(0, 24, 0), pi: s(2, -10, -10) })],
     pt: [[], ["t.brazoD"], []], fl: [["t.manoI"], ["t.manoD"], ["u.cabeza"]] }
-M.hanemakikomi = { k: [adelante(), giro(con(UNA, { p: [2, 82, 0], g: 0, e: [10, 0, 8], pd: m(-22, 34, 12, { ro: 60, pf: 40 }), md: m(28, 128, -2, { co: 50 }) }), { p: [-27, 98, 0], i: 14, md: m(30, 116, -4) }, { md: m(4, 158, 24, AB) }), rueda({ p: [6, 84, -2], pd: m(-40, 88, 8, { ro: 50, pf: 40 }), pi: s(4, -6, -10) }, { p: [-8, 118, 6] })],
+M.hanemakikomi = { k: [adelante(), giro(con(UNA, { p: [2, 82, 0], g: 0, e: [10, 0, 8], pd: m(-22, 34, 12, { ro: 60, pf: 40 }), md: m(28, 128, -2, { co: 50 }) }), { p: [-27, 98, 0], i: 14, md: m(30, 116, -4) }, { md: m(2, 164, 26, AB) }), rueda({ p: [6, 84, -2], pd: m(-40, 88, 8, { ro: 50, pf: 40 }), pi: s(4, -6, -10) }, { p: [-8, 118, 6] })],
     pt: [[], ["t.brazoD"], []], fl: [["t.manoI"], ["t.manoD"], ["t.pieD"]] }
 // ================= Hacia atrás =================
-var PEGADO = { p: [-16, 90, 25], g: 178, i: 8, r: 0, e: [8, 0, 10], c: [4, 0, -10] }
-M.osotogari = { k: [atrasDerecha(), [{ d: 0.55, t: { p: [-6, 89, 24], pi: s(-26, 36), pd: m(6, 26, 8, { pf: 40 }) }, u: { p: [-40, 90, 4] } },
-    { d: 0.45, h: 0.7, t: con(PEGADO, { i: 12, pi: s(-26, 36), pd: m(-72, 50, 25, { pf: 40, ro: 0 }) }), u: { p: [-42, 88, 4], i: -16, r: 9 } }],
-    haciaAtras({ t1: { p: [-22, 90, 24], i: 46, e: [10, 0, 10], pd: m(4, 38, 14, { pf: 55 }) }, t2: { p: [-24, 91, 22], i: 66, e: [16, 0, 6], pd: m(56, 92, 16, { pf: 60 }) },
+var PEGADO = { p: [-16, 90, 36], g: 178, i: 8, r: 0, e: [8, 0, 10], c: [4, 0, -10] }
+M.osotogari = { k: [atrasDerecha(), [{ d: 0.55, t: { p: [-6, 89, 35], pi: s(-26, 47), pd: m(4, 24, 34, { pf: 40 }) }, u: { p: [-40, 90, 4] } },
+    { d: 0.45, h: 0.7, t: con(PEGADO, { i: 12, pi: s(-26, 47), pd: m(-76, 48, 31, { pf: 40, ro: 0 }) }), u: { p: [-42, 88, 15], i: -16, r: 9 } }],
+    haciaAtras({ t1: { p: [-22, 90, 35], i: 46, e: [10, 0, 10], pd: m(2, 38, 24, { pf: 55 }) }, t2: { p: [-24, 91, 33], i: 66, e: [16, 0, 6], pd: m(56, 92, 16, { pf: 60 }) },
         u1: { pd: m(14, 46, 14, { pf: 10 }), pi: s(-32, -11, 0, -20) }, u2: tendido(-80, 4, 0, -90, { md: m(-76, 54, 26), pd: l(-10, -52, 56) }) })],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoD"], ["t.pieD"], ["t.pieD"]] }
-M.osotoguruma = { k: [atras(), [{ d: 0.55, t: { p: [-6, 89, 24], pi: s(-24, 34), pd: m(4, 26, 8, { pf: 40 }) } }, { d: 0.45, h: 0.7, t: con(PEGADO, { p: [-22, 89, 22], i: 14, pi: s(-24, 34), pd: m(-78, 54, -14, { pf: 40, ro: 0 }) }), u: { p: [-42, 88, 0], i: -17 } }],
-    haciaAtras({ t1: { p: [-24, 90, 22], i: 46, e: [10, 0, 10], pd: m(-2, 44, -4, { pf: 55 }) }, t2: { p: [-24, 91, 22], i: 66, e: [16, 0, 6], pd: m(54, 92, 6, { pf: 60 }) },
+M.osotoguruma = { k: [atras(), [{ d: 0.55, t: { p: [-6, 89, 35], pi: s(-24, 45), pd: m(4, 24, 34, { pf: 40 }) } }, { d: 0.45, h: 0.7, t: con(PEGADO, { p: [-22, 89, 33], i: 14, pi: s(-24, 45), pd: m(-80, 52, 24, { pf: 40, ro: 0 }) }), u: { p: [-42, 88, 0], i: -17 } }],
+    haciaAtras({ t1: { p: [-24, 90, 33], i: 46, e: [10, 0, 10], pd: m(-2, 44, 14, { pf: 55 }) }, t2: { p: [-24, 91, 33], i: 66, e: [16, 0, 6], pd: m(54, 92, 6, { pf: 60 }) },
         u1: { p: [-52, 84, 0], i: -52, pd: m(18, 62, 12), pi: m(18, 58, -12) }, u2: tendido(-80, 2, 0, -90, { md: m(-76, 54, 26), pd: l(-10, -52, 56), pi: l(12, -58, 50) }) })],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoD"], ["t.pieD"], ["t.pieD"]] }
-M.osotootoshi = { k: [atrasDerecha(), [{ d: 0.55, t: { p: [-4, 89, 24], pi: s(-14, 36), pd: m(6, 26, 8, { pf: 40 }) } }, { d: 0.45, h: 0.7, t: con(PEGADO, { p: [-18, 84, 24], pi: s(-6, 38), pd: s(-52, 20, 180, 20) }), u: { p: [-42, 88, 4], i: -15, r: 8 } }],
-    haciaAtras({ t1: { p: [-24, 80, 22], i: 28, e: [14, 0, 14] }, t2: { p: [-26, 74, 22], i: 40, e: [28, 0, 12] }, u1: { p: [-54, 66, 2], pd: s(-24, 11, 0, -30), pi: s(-26, -11, 0, -30) }, u2: tendido(-84, 0, 0, -90, { md: m(-70, 48, 24) }) })],
+M.osotootoshi = { k: [atrasDerecha(), [{ d: 0.55, t: { p: [-4, 89, 35], pi: s(-14, 47), pd: m(4, 24, 34, { pf: 40 }) } }, { d: 0.45, h: 0.7, t: con(PEGADO, { p: [-18, 84, 35], pi: s(-6, 49), pd: s(-54, 20, 200, 20) }), u: { p: [-42, 88, 4], i: -15, r: 8 } }],
+    haciaAtras({ t1: { p: [-24, 80, 33], i: 28, e: [14, 0, 14] }, t2: { p: [-26, 74, 33], i: 40, e: [28, 0, 12] }, u1: { p: [-54, 66, 2], pd: s(-24, 11, 0, -30), pi: s(-26, -11, 0, -30) }, u2: tendido(-84, 0, 0, -90, { md: m(-70, 48, 24) }) })],
     pt: [[], ["t.piernaD"], []], fl: [["t.manoD"], ["t.pieD"], ["t.manoD", "u.cabeza"]] }
 M.ouchigari = { k: [atrasIzquierda(), [{ d: 0.5, t: { p: [4, 89, 0], g: 164, pd: s(-14, 2, 150), pi: s(24, 14) } }, { d: 0.5, h: 0.7, t: { p: [-8, 86, 2], g: 158, i: 10, e: [8, 0, -10], pi: s(10, 12, 160), pd: m(-48, 24, -4, { pf: 35, ro: 10 }) }, u: { p: [-42, 88, -4], i: -14, r: -7, pi: s(-30, -15, 0, -14) } }],
     haciaAtras({ t1: { p: [-14, 84, 2], g: 172, i: 26, e: [12, 0, -4], pd: m(-6, 14, -24, { pf: 40 }) }, t2: { p: [-34, 70, 2], g: 178, i: 42, e: [20, 0, 0], pi: s(-4, 14, 176, 40), pd: s(10, -18, 190, 45) },
@@ -174,7 +189,7 @@ M.kosotogake = { k: [atrasDerecha(), [{ d: 0.5, t: { p: [2, 90, 20], g: 192, pd:
 M.sumiotoshi = { k: [atrasDerecha(), [{ d: 0.7, h: 0.7, t: { p: [-6, 84, 22], g: 186, i: 12, e: [6, 0, 0], pi: s(-32, 34, 184), pd: s(10, 10, 180, 30), md: ag("solI", { co: 50 }), mi: ag("manD", { co: 50 }) }, u: { p: [-40, 86, 6], i: -16, r: 14, pi: s(-36, -14, 0, 20) } }],
     haciaAtras({ t1: { p: [-14, 76, 20], i: 28, md: "solI", mi: "manD" }, t2: { p: [-20, 72, 20], i: 40, e: [28, 0, 0] }, u1: { p: [-54, 76, 6], i: -58, r: 16, pd: m(8, 74, 14), pi: m(10, 60, -14) }, u2: tendido(-86, 4, 0, -90, { md: m(-68, 46, 28) }) })],
     pt: [[], ["u.pieD"], []], fl: [["t.manoI"], ["t.pieI"], ["t.manoI", "u.cabeza"]] }
-M.kouchimakikomi = { k: [atrasDerecha(), [{ d: 0.5, t: { p: [2, 78, 6], g: 178, i: 22, md: o("musloD", -2, -16, -8, AB), pd: s(-10, 0, 170), pi: s(34, 14, 176, 30) } }, { d: 0.5, h: 0.7, t: { p: [-4, 54, 12], g: 176, i: 34, e: [10, 0, 0], c: [-14, 0, -20], md: o("musloD", 2, -20, -9, AB), pd: m(-40, 10, 2, { pf: 5, ro: 5 }), pi: s(30, 20, 176, 50) }, u: { p: [-40, 88, 4], i: -13, md: ag("esp"), mi: ag("espD") } }],
+M.kouchimakikomi = { k: [atrasDerecha(), [{ d: 0.5, t: { p: [2, 78, 6], g: 178, i: 22, md: o("musloD", -2, -16, -8, AB), pd: s(-10, 0, 170), pi: s(34, 14, 176, 30) } }, { d: 0.5, h: 0.7, t: { p: [-4, 54, 12], g: 176, i: 34, e: [10, 0, 0], c: [-14, 0, -20], md: o("musloD", 2, -20, -9, AB), pd: m(-40, 10, 2, { pf: 5, ro: 5 }), pi: s(30, 20, 176, 50) }, u: { p: [-40, 88, 4], i: -13, md: l(-34, 12, 18, AB), mi: ag("espD") } }],
     haciaAtras({ t1: { p: [-22, 48, 12], i: 44, md: o("musloD", 2, -20, -9, AB), pd: m(-8, 10, 6, { pf: 5 }), pi: s(20, 20, 176, 60) }, t2: { p: [-44, 34, 14], i: 66, e: [10, 0, 0], c: [-20, 0, -20], md: o("musloD", 2, -16, -9, AB), mi: "manD", pd: m(-8, 9, 0), pi: s(26, 22, 176, 70) },
         u1: { p: [-54, 70, 2], pd: m(-6, 24, 14), pi: s(-30, -12, 0, -20) }, u2: tendido(-86, 0, 0, -90, { md: m(-96, 40, 34), pd: m(-24, 16, 12) }) })],
     pt: [[], ["t.pieD"], []], fl: [["t.manoD"], ["t.pelvis"], ["u.cabeza"]] }
@@ -326,7 +341,7 @@ M.kamishiho = suelo(rodillas(-96, 0, 0), { p: [-84, 38, 0], i: 44, md: m(-24, 14
     { t: { p: [-78, 33, 0], i: 78, e: [12, 0, 0], c: [-4, 0, 50], pd: m(-106, 9, 24, { pf: 10, ro: 24 }), pi: m(-106, 9, -24, { pf: 10, ro: 24 }), md: "cinD", mi: "cinI" }, u: { md: m(-2, 7, 50, AB), mi: m(-2, 7, -50, AB) } }, { p: [-76, 29, 0], i: 82 }, [["t.pecho"], ["t.manoD", "t.manoI"], ["u.pecho"]], null, [24, 32, 370, 24])
 M.kuzurekami = suelo(rodillas(-86, 40, -24), { p: [-78, 38, 32], i: 44, md: m(-20, 16, 40, AB), mi: m(-34, 24, 0, AB) },
     { t: { p: [-68, 32, 28], g: -26, i: 78, e: [12, 0, 0], c: [-4, 0, 40], pd: m(-90, 9, 62, { pf: 10, ro: 24 }), pi: m(-106, 9, 16, { pf: 10, ro: 24 }), md: o("pecho", -13, 14, -13), mi: "cinI" }, u: { md: m(-24, 8, 62, AB) } }, { p: [-66, 28, 27], i: 82 }, [["t.pecho"], ["t.manoD", "t.manoI"], ["u.pecho"]], null, [24, 32, 370, 24])
-var MONTADO = { p: [20, 40, 0], g: 180, i: 24, r: 0, e: [10, 0, 0], c: [16, 0, 0], pd: m(48, 9, -22, { pf: 60, ro: 26 }), pi: m(48, 9, 22, { pf: 60, ro: 26 }), md: m(-18, 27, -6, AB), mi: m(-18, 27, 8, AB) }
+var MONTADO = { p: [20, 44, 0], g: 180, i: 24, r: 0, e: [10, 0, 0], c: [16, 0, 0], pd: m(46, 9, -27, { pf: 60, ro: 34 }), pi: m(46, 9, 27, { pf: 60, ro: 34 }), md: m(-18, 27, -6, AB), mi: m(-18, 27, 8, AB) }
 var CAM_CABALLO = [30, 28, 350, 30], A_CABALLO = rodillas(34, 58, 200)
 M.tateshiho = suelo(A_CABALLO, MONTADO, { t: { p: [16, 34, 0], i: 74, e: [16, 0, 0], c: [0, 0, 40], md: o("cuello", 5, 3, -8), mi: o("cuello", -5, 3, -8), pd: m(52, 9, -15, { pf: 60, ro: 30 }), pi: m(52, 9, 15, { pf: 60, ro: 30 }) }, u: { md: m(-60, 8, 34, AB) } }, { p: [16, 31, 0], i: 80 }, [["t.pelvis"], ["t.pieI", "t.manoI"], ["u.pecho"]], [["t.pieD"], [], []], CAM_CABALLO)
 M.katagatame = suelo(AL_LADO, { t: { mi: "manD", p: [-2, 44, 54], i: 30, md: m(-30, 26, 14, AB) }, u: { md: m(-54, 34, -2) } },
@@ -354,22 +369,22 @@ var APOYA = { i: 50, e: [20, 0, 0], md: m(12, 6, -28, AB), mi: m(12, 6, 28, AB) 
 M.gyakujuji = guardia({ t: con(RODEA, { md: ALTD }), u: APOYA }, { md: ALTD, mi: ALTI }, tira({ md: ag("altD", { co: 80 }), mi: ag("altI", { co: 80 }) }), [["t.manoD"], ["t.manoD", "t.manoI"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], []])
 M.sodeguruma = guardia({ t: con(RODEA, { mi: o("cuello", 2, 5, -9) }), u: APOYA }, { mi: o("cuello", 4, 4, -9), md: o("cuello", 0, 0, 9, { co: 60 }) }, tira({ md: o("cuello", 2, 0, 8, { co: 80 }) }), [["t.manoI"], ["t.manoD"], ["u.cuello"]], [["t.manoI"], ["t.manoD"], []])
 M.tsukkomijime = guardia({ t: con(RODEA, { md: ALTI, mi: "solD" }), u: APOYA }, { md: ALTI, mi: o("pecho", -6, 2, 14) }, { t: { md: o("cuello", -4, 0, 8, { co: 50 }), mi: o("pecho", -7, -4, 14) } }, [["t.manoD", "t.manoI"], ["t.manoI"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], ["t.manoD"]])
-var TRIANGULO = { p: [2, 26, 0], i: -66, e: [26, 0, 0], c: [26, 0, 0], pd: o("cuello", -24, 8, -14, { ro: 30, pf: 0 }), pi: o("pecho", 4, -4, -26, { ro: 30, pf: 10 }) }
+var TRIANGULO = { p: [2, 26, 0], i: -66, e: [26, 0, 0], c: [26, 0, 0], pd: o("cuello", -24, 1, -13, { cp: [-1, 0.2, 0.5], pf: 0 }), pi: o("pecho", -4, -4, -21, { cp: [1, 0.2, 0.5], pf: 10 }) }
 var METIDO = { p: [46, 40, 0], i: 46, e: [18, 0, 0], c: [10, 0, 0], md: m(-22, 34, 6), mi: m(6, 6, 42, AB) }
 M.sankakujime = guardia({ t: { p: [0, 18, 0], md: "munI", mi: "munD", pd: m(44, 74, 26, { ro: 30 }), pi: s(26, -36, 0) }, u: con(METIDO, { mi: m(0, 14, 44) }) }, { t: con(TRIANGULO, { md: o("cabeza", 3, 17, -6, AB), mi: "munD" }), u: METIDO },
-    { t: { md: o("cabeza", 4, 18, -4, AB), mi: o("cabeza", -4, 18, -4, AB), e: [32, 0, 0] }, u: { i: 54, e: [24, 0, 0], c: [20, 0, 0] } }, [["t.manoI"], ["t.piernaD"], ["u.cuello"]], [["t.pieD"], ["t.pieD"], []])
+    { t: { md: o("cabeza", 4, 18, -4, AB), mi: o("cabeza", -4, 18, -4, AB), e: [32, 0, 0] }, u: { i: 54, e: [24, 0, 0], c: [20, 0, 0] } }, [["t.manoI"], ["t.piernaD"], ["u.cuello"]], [["t.pieD"], ["t.pieD"], []], [-52, 28, 310, 38])
 M.sankakugatame = guardia({ t: { p: [0, 18, 0], md: "munI", mi: "munD", pd: m(44, 74, 26, { ro: 30 }), pi: s(26, -36, 0) }, u: con(METIDO, { mi: m(0, 14, 44) }) }, { t: con(TRIANGULO, { md: "munD", mi: "munD" }), u: con(METIDO, { md: m(-26, 46, 2) }) },
-    { t: { p: [2, 31, 0] }, u: { md: m(-34, 34, 2) } }, [["t.manoI"], ["t.piernaD", "t.manoD"], ["u.antebrazoD"]], [["t.pieD"], ["t.pieD"], []])
+    { t: { p: [2, 31, 0] }, u: { md: m(-34, 34, 2) } }, [["t.manoI"], ["t.piernaD", "t.manoD"], ["u.antebrazoD"]], [["t.pieD"], ["t.pieD"], []], [-52, 28, 310, 38])
 // Desde atrás: uke sentado
 var SENTADO = { p: [14, 13, 0], g: 0, i: -4, r: 0, e: [10, 0, 0], c: [4, 0, 0], pd: s(64, 16, 0), pi: s(68, -14, 0), md: l(-14, -18, 26), mi: l(14, -18, 26) }
 var ATRAS = rodillas(-26, 0, 0), CAM_ATRAS = [32, 14, 300, 44]
 function deAtras(ent, pos, fuerza, pt, fl) { return suelo(ATRAS, ent, pos, fuerza, pt, fl, CAM_ATRAS, SENTADO) }
 var SUJETA = { md: o("antebrazoD", -3, -12, 4), mi: o("antebrazoD", 3, -16, 4) }
 function echaAtras(q, u) { return { t: con({ p: [-36, 42, 0], i: 0, e: [10, 0, 0] }, q), u: con({ p: [8, 13, 0], i: -22 }, u) } }
-M.hadakajime = deAtras({ t: { p: [-16, 42, 2], i: 12, md: o("cuello", 9, 0, 6, { co: 60 }), mi: l(16, -4, 24) }, u: SUJETA }, { p: [-12, 40, 2], i: 14, e: [10, 0, 0], c: [14, 0, -16], md: o("cuello", 10, -1, 5, { co: 50 }), mi: o("cuello", 13, -4, 2, { co: 60 }) }, echaAtras(), [["t.antebrazoD"], ["t.manoD"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], []])
-M.okurieri = deAtras({ t: { p: [-16, 42, 2], i: 14, mi: o("pecho", 6, 6, 14) }, u: { mi: l(26, -6, 20) } }, { t: { p: [-12, 40, 2], i: 16, e: [12, 0, 0], md: ag("altI", { co: 60 }), mi: o("pecho", -5, 6, 14) }, u: { md: o("antebrazoD", -3, -12, 4) } }, echaAtras({ md: o("cuello", 8, 0, 2, { co: 60 }), mi: o("pecho", -6, -2, 14) }), [["t.manoI"], ["t.manoD", "t.manoI"], ["u.cuello"]], [["t.manoI"], ["t.manoD"], []])
-M.katahajime = deAtras({ t: { p: [-16, 42, 2], i: 14, md: ag("altI", { co: 60 }) }, u: { md: o("antebrazoD", -3, -12, 4) } }, { t: { p: [-12, 40, 2], i: 14, e: [12, 0, 0], mi: l(30, 12, 26, AB) }, u: { mi: l(38, 34, 6, AB) } },
-    { t: { p: [-30, 42, 4], i: 4, e: [12, 0, -14], md: o("cuello", 8, 0, 2, { co: 60 }), mi: o("cuello", 0, 6, -8, AB) }, u: { p: [10, 13, 0], i: -16, mi: l(30, 46, 2, AB), c: [18, 0, 0] } }, [["t.manoD"], ["t.manoI"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], ["t.manoI"]])
+M.hadakajime = deAtras({ t: { p: [-16, 42, 2], i: 12, md: o("cuello", 9, 0, 7, { cp: [-0.6, -0.1, 1] }), mi: l(16, -4, 24) }, u: SUJETA }, { p: [-12, 40, 2], i: 14, e: [10, 0, 0], c: [14, 0, -16], md: o("cuello", 10, -1, 7, { cp: [-0.6, -0.1, 1] }), mi: o("cuello", 13, -4, 2, { co: 60 }) }, echaAtras(), [["t.antebrazoD"], ["t.manoD"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], []])
+M.okurieri = deAtras({ t: { p: [-16, 42, 2], i: 14, mi: o("pecho", 6, 6, 14) }, u: { mi: l(26, -6, 20) } }, { t: { p: [-12, 40, 2], i: 16, e: [12, 0, 0], md: o("cuello", 9, -1, 8, { cp: [-0.6, 0.2, 1] }), mi: o("pecho", -5, 6, 14) }, u: { md: o("antebrazoD", -3, -12, 4) } }, echaAtras({ md: o("cuello", 9, 0, 6, { cp: [-0.6, 0, 1] }), mi: o("pecho", -6, -2, 14) }), [["t.manoI"], ["t.manoD", "t.manoI"], ["u.cuello"]], [["t.manoI"], ["t.manoD"], []])
+M.katahajime = deAtras({ t: { p: [-16, 42, 2], i: 14, md: o("cuello", 9, -1, 8, { cp: [-0.6, 0.2, 1] }) }, u: { md: o("antebrazoD", -3, -12, 4) } }, { t: { p: [-12, 40, 2], i: 14, e: [12, 0, 0], mi: l(30, 12, 26, AB) }, u: { mi: l(38, 34, 6, AB) } },
+    { t: { p: [-30, 42, 4], i: 4, e: [12, 0, -14], md: o("cuello", 9, 0, 6, { cp: [-0.6, 0, 1] }), mi: o("cuello", 0, 6, -8, AB) }, u: { p: [10, 13, 0], i: -16, mi: l(30, 46, 2, AB), c: [18, 0, 0] } }, [["t.manoD"], ["t.manoI"], ["u.cuello"]], [["t.manoD"], ["t.manoI"], ["t.manoI"]])
 M.ryotejime = suelo(rodillas(44, 0, 180), { p: [38, 48, 0], md: "solI", mi: "solD" }, { p: [34, 47, 0], i: 14, md: ag("altI", { co: 50, w: 60 }), mi: ag("altD", { co: 50, w: 60 }) }, { p: [32, 46, 0], i: 20, md: o("cuello", 6, 0, 6, { co: 14, w: 90 }), mi: o("cuello", -6, 0, 6, { co: 14, w: 90 }) },
     [["t.manoI"], ["t.manoD", "t.manoI"], ["u.cuello"]], [["t.manoI"], [], []], [34, 12, 290, 52], { p: [-28, 30, 0], i: 4, e: [4, 0, 0], c: [-4, 0, 0], pd: m(-32, 8, 9, { pf: 70 }), pi: m(-32, 8, -9, { pf: 70 }), md: ag("munI"), mi: ag("munD") })
 
@@ -441,7 +456,8 @@ function junta(a, b) {
     for (k in b || {}) r[k] = b[k]
     return r
 }
-var hechas = {}
+var hechas = {}, ajustes = null           // las correcciones de ajustes.js
+function ponerAjustes(A) { ajustes = A; hechas = {} }
 function corre(P, dx, dy, di, de, dc) {        // la misma pose, con el tronco un poco corrido
     var r = junta(P), n = Math.cos((P.g || 0) * Math.PI / 180)
     r.p = [P.p[0] + dx, P.p[1] + dy, P.p[2]]; r.i = (P.i || 0) + di
@@ -483,6 +499,15 @@ function fases3D(id) {
         F.push({ c: L, pt: (q.pt || [])[f] || [], fl: (q.fl || [])[f] || [] })
         actual = junta(actual)            // cada película anota sus propios tiempos
     }
+    // las correcciones de ajustes.js, si están
+    var A = ajustes && ajustes[id], n = F[0].c[0].u ? 44 : 22
+    if (A) F.forEach(function (K, f) {
+        if (A[f].length === K.c.length) K.c.forEach(function (k, i) {
+            var x = A[f][i], L = []
+            for (var j = 0; j < x.length; j += n) { var v = []; for (var z = 0; z < n; z++) v.push(x.charCodeAt(j + z) - 300); L.push(v) }
+            if (L.length) k.aj = L
+        })
+    })
     return hechas[id] = F
 }
 var CAMARA = [18, 13, 400, 80]

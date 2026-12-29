@@ -13,7 +13,7 @@
 //     {m: [x, y, z]}           un punto del lugar (el tobillo o la palma)
 //     {l: [x, y, z]}           desde la propia cadera (pies) o el propio pecho (manos): izquierda, arriba, adelante
 //     {o: hueso, d: [x, y, z]} pegado a un hueso del otro. {y: hueso, d: []} pegado a un hueso propio
-//   y además: ro rodilla o co codo hacia afuera en grados; pf punta del pie estirada; a 1 mano abierta; w giro de la palma
+//   y además: ro rodilla o co codo hacia afuera en grados; cp [x, y, z] hacia dónde apunta el codo, desde el propio pecho, o la rodilla, desde la propia cadera; pf punta del pie estirada; a 1 mano abierta; w giro de la palma
 
 var MUSLO = 43, PIERNA = 42, BRAZO = 29, ANTEBRAZO = 26, PALMA = 6, TOBILLO = 8
 var CADERA = [9.5, -4, 0], VIENTRE = [0, 9, 0], PECHO = [0, 13, 0], CUELLO = [0, 26, -1], CABEZA = [0, 5.5, 1.2], HOMBRO = [18, 20.5, -0.5]
@@ -148,11 +148,14 @@ function bisagra(a, b, l1, l2, polo, tope, piso, mem) {
 }
 function ejes(desde, hasta, X) { var Y = uni(menos(desde, hasta)); return [X, Y, cruz(X, Y)] }
 
+function hacia(P, v, u) { var w = lleva(P.R, v); return uni(menos(w, por(u, esc(w, u)))) }
 function pierna(q, h, o, lado, D, mem) {          // lado: -1 derecha, 1 izquierda
     var L = lado < 0 ? "D" : "I", P = h.pelvis, a = lugar(P, [CADERA[0] * lado, CADERA[1], CADERA[2]]), d = D.p
     var u = uni(menos(d, a)), polo = arco(por(P.R[1], -1), u, P.R[2])
     polo = alrededor(polo, u, -lado * (D.ro === undefined ? 8 : D.ro))
     if (D.F && D.k) polo = mas(polo, por(uni([D.F[2][0], 0, D.F[2][2]]), 0.7 * D.k * (D.ro === undefined ? 1 : 0.2)))
+    if (D.cp) polo = entre(uni(menos(polo, por(u, esc(polo, u)))), hacia(P, D.cp, u), D.ck)
+    if (D.gira) polo = alrededor(polo, u, D.gira)
     var r = bisagra(a, d, MUSLO, PIERNA, polo, RODILLA_MAX, 7, mem), X = uni(cruz(r.n, r.u))
     h["muslo" + L] = { p: a, R: ejes(a, r.m, X) }
     h["pierna" + L] = { p: r.m, R: ejes(r.m, r.b, X) }
@@ -170,6 +173,8 @@ function brazo(q, h, o, lado, D, mem) {
     a = mas(a, por(u, Math.min(6, Math.max(0, largo(menos(d, a)) - (BRAZO + l2 - 6)))))       // el hombro acompaña al brazo estirado
     u = uni(menos(d, a))
     var polo = alrededor(arco(por(P.R[1], -1), u, por(P.R[2], -1)), u, lado * (D.co === undefined ? 32 : D.co))
+    if (D.cp) polo = entre(uni(menos(polo, por(u, esc(polo, u)))), hacia(P, D.cp, u), D.ck)
+    if (D.gira) polo = alrededor(polo, u, lado * D.gira)
     var r = bisagra(a, d, BRAZO, l2, polo, CODO_MAX, 6, mem), X = uni(cruz(por(r.n, -1), r.u))
     h["brazo" + L] = { p: a, R: ejes(a, r.m, X) }
     h["antebrazo" + L] = { p: r.m, R: ejes(r.m, r.b, X) }
@@ -226,6 +231,9 @@ function resolver(K, mem, pasos) {
                 if (x === undefined && y === undefined) return
                 D[k] = mezclar(x === undefined ? n : x, y === undefined ? n : y, t)
             })
+            if (a.cp || b.cp) { D.cp = !a.cp ? b.cp : !b.cp ? a.cp : entre(a.cp, b.cp, t); D.ck = !a.cp ? t : !b.cp ? 1 - t : 1 }
+            var aj = K[yo].aj
+            if (aj) { var n = AJ_LADO[l[0]]; D.gira = aj[n] * 3; D.p = [D.p[0] + aj[n + 1] / 4, D.p[1] + aj[n + 2] / 4, D.p[2] + aj[n + 3] / 4] }
             var r = l[2](K[yo].q, sale[yo], sale[otro], l[1], D, mem && (mem[yo + l[0]] = mem[yo + l[0]] || { de: mem }))
             if (r.falta > 3) fallas.push([yo, l[0] + " no llega", r.falta]); if (r.corto > 6) fallas.push([yo, l[0] + " muy doblado", r.corto])
             return false
@@ -239,6 +247,24 @@ function quieta(P) {
     var K = {}
     for (var yo in { t: 1, u: 1 }) if (P[yo]) { var a = P[yo]; K[yo] = { q: { p: a.p.slice(), g: a.g || 0, i: a.i || 0, r: a.r || 0, e: a.e, c: a.c }, A: a, B: a, l: { pd: 0, pi: 0, md: 0, mi: 0 } } }
     return resolver(K)
+}
+
+// ---------- Ajustes para que los cuerpos no se atraviesen ----------
+// Los calcula herramientas/ajustar.js y están en ajustes.js, por tramo. Por cuerpo son 22 números: cadera x y z (cuartos de cm),
+// espalda adelante, costado y giro (medios grados), y por cada pie y mano: giro de la rodilla o el codo (de a 3 grados) y corrimiento x y z
+var AJ = 22, AJ_LADO = { pd: 6, pi: 10, md: 14, mi: 18 }
+function ajuste(F, s) {
+    var z = tramo(F, s), k = F[z[0]].aj, A = null, B, t, i
+    for (i = z[0] - 1; i >= 0 && !A; i--) if (F[i].aj) A = F[i].aj[F[i].aj.length - 1]
+    if (!k) return A
+    var x = z[1] * k.length, n = Math.min(k.length - 1, Math.floor(x)); t = x - n
+    if (n > 0) A = k[n - 1]
+    B = k[n]
+    if (!A) A = B
+    t = t * t * (3 - 2 * t) * 0.5 + t * 0.5
+    var r = new Array(B.length)
+    for (i = 0; i < B.length; i++) r[i] = A[i] + (B[i] - A[i]) * t
+    return r
 }
 
 // ---------- El movimiento ----------
@@ -281,7 +307,7 @@ function viaja(P, Q, l) { var a = P[l], b = Q[l]; return a !== b && a && b && a.
 function cuadro(F, s, mem, pasos) {
     tiempos(F)
     if (F.length < 2) return quieta(F[0])
-    var K = {}
+    var K = {}, aj = ajuste(F, s)
     for (var yo in ATRASO) {
         if (!F[0][yo]) continue
         var L = ATRASO[yo], cae = function (k) { return k > 0 && F[k][yo].cae && !F[k - 1][yo].cae }
@@ -305,7 +331,13 @@ function cuadro(F, s, mem, pasos) {
             var x2 = x * x, x3 = x2 * x
             l[m] = Math.max(0, Math.min(1, (x3 - 2 * x2 + x) * entra + 3 * x2 - 2 * x3 + (x3 - x2) * sigue))
         })
-        K[yo] = { q: q, A: A, B: B, l: l, Am: F[zm[0] - 1][yo], Bm: F[zm[0]][yo] }
+        var mio = null
+        if (aj) {
+            mio = yo === "t" ? aj : aj.slice(AJ)
+            q.p = [q.p[0] + mio[0] / 4, q.p[1] + mio[1] / 4, q.p[2] + mio[2] / 4]
+            q.e = [q.e[0] + mio[3] / 2, q.e[1] + mio[4] / 2, q.e[2] + mio[5] / 2]
+        }
+        K[yo] = { q: q, A: A, B: B, l: l, aj: mio, Am: F[zm[0] - 1][yo], Bm: F[zm[0]][yo] }
         if (za[0] !== zm[0]) {      // manos y pies pueden ir por tramos distintos
             K[yo].A = junto(A, K[yo].Am); K[yo].B = junto(B, K[yo].Bm)
         }
