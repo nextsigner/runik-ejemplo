@@ -52,6 +52,25 @@ function cuaternion(R) {
     s = Math.sqrt(1 + c[2] - a[0] - b[1]) * 2; return [(a[1] - b[0]) / s, (c[0] + a[2]) / s, (c[1] + b[2]) / s, s / 4]
 }
 
+function deCuaternion(q) {
+    var w = q[0], x = q[1], y = q[2], z = q[3]
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]]
+}
+// El pie y la mano, en movimiento, no giran más de tope grados por cuadro respecto de la pierna o del antebrazo
+function frena(mem, padre, R, tope) {
+    if (!mem) return R
+    var T = [[padre[0][0], padre[1][0], padre[2][0]], [padre[0][1], padre[1][1], padre[2][1]], [padre[0][2], padre[1][2], padre[2][2]]], q = cuaternion(prod(T, R)), v = mem.q
+    if (v) {
+        var c = v[0] * q[0] + v[1] * q[1] + v[2] * q[2] + v[3] * q[3], s = c < 0 ? -1 : 1, g = 2 * Math.acos(Math.min(1, Math.abs(c))) / RAD, t = tope * mem.de.k / Math.max(g, 0.001)
+        if (t < 1) {
+            var a = Math.acos(Math.min(1, Math.abs(c))), A = Math.sin((1 - t) * a) / Math.sin(a), B = s * Math.sin(t * a) / Math.sin(a)
+            q = [0, 1, 2, 3].map(function (i) { return v[i] * A + q[i] * B })
+        }
+    }
+    mem.q = q
+    return prod(padre, deCuaternion(q))
+}
+
 // ---------- Agarres del judogi: hueso y lugar ----------
 var AGARRES = {
     solI: ["pecho", [8, 13, 14]], solD: ["pecho", [-8, 13, 14]],         // solapas, a la altura de la clavícula
@@ -101,7 +120,8 @@ var PASO_PUNTA = 9, PASO_POLO = 11
 function bisagra(a, b, l1, l2, polo, tope, piso, mem) {
     if (mem && mem.b) {
         var ya = mas(mem.b, menos(a, mem.a)), va = menos(b, ya), lejos = largo(va)
-        if (lejos > PASO_PUNTA) b = mas(ya, por(va, PASO_PUNTA / lejos))
+        var tope1 = PASO_PUNTA * mem.de.k
+        if (lejos > tope1) b = mas(ya, por(va, tope1 / lejos))
     }
     var v = menos(b, a), d = largo(v), u = d > 0.01 ? por(v, 1 / d) : [0, -1, 0], falta = Math.max(0, d - (l1 + l2 - 0.4))
     var min = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(tope * RAD)), corto = Math.max(0, min - d)
@@ -119,7 +139,8 @@ function bisagra(a, b, l1, l2, polo, tope, piso, mem) {
     if (mem) {
         if (mem.n) {
             var m0 = uni(menos(mem.n, por(u, esc(mem.n, u)))), g = Math.atan2(esc(cruz(m0, n), u), esc(m0, n)) / RAD
-            if (Math.abs(g) > PASO_POLO) n = alrededor(m0, u, g > 0 ? PASO_POLO : -PASO_POLO)
+            var tope2 = PASO_POLO * mem.de.k
+            if (Math.abs(g) > tope2) n = alrededor(m0, u, g > 0 ? tope2 : -tope2)
         }
         mem.n = n; mem.a = a; mem.b = mas(a, por(u, d))
     }
@@ -137,7 +158,7 @@ function pierna(q, h, o, lado, D, mem) {          // lado: -1 derecha, 1 izquier
     h["pierna" + L] = { p: r.m, R: ejes(r.m, r.b, X) }
     var F = prod(h["pierna" + L].R, giraX(D.pf === undefined ? 28 : D.pf))
     if (D.k) { var z = uni(entre(F[2], D.F[2], D.k)), x = uni(cruz(entre(F[1], D.F[1], D.k), z)); F = [x, cruz(z, x), z] }
-    h["pie" + L] = { p: r.b, R: F }
+    h["pie" + L] = { p: r.b, R: frena(mem, h["pierna" + L].R, F, 14) }
     return r
 }
 function brazo(q, h, o, lado, D, mem) {
@@ -158,7 +179,7 @@ function brazo(q, h, o, lado, D, mem) {
         var dedos = uni([-A.R[1][0] + P.R[1][0] * 0.4, 0, -A.R[1][2] + P.R[1][2] * 0.4])
         var Y = uni(entre(M[1], por(dedos, -1), k)), Z = uni(cruz(entre(M[0], [0, lado, 0], k), Y)); M = [cruz(Y, Z), Y, Z]
     }
-    h["mano" + L] = { p: lugar(A, [0, -ANTEBRAZO, 0]), R: M, a: D.a || 0 }
+    h["mano" + L] = { p: lugar(A, [0, -ANTEBRAZO, 0]), R: frena(mem, A.R, M, 14), a: D.a || 0 }
     return r
 }
 
@@ -168,38 +189,44 @@ var CERO = { md: { l: [-20, -26, 12] }, mi: { l: [20, -26, 12] } }
 function mezclar(a, b, t) { return a + (b - a) * t }
 function terna(a, b, t) { a = a || [0, 0, 0]; b = b || [0, 0, 0]; return entre(a, b, t) }
 
-// Las dos figuras a mitad de camino (t, de 0 a 1) entre las poses A y B: {t: tori, u: uke}
-function resolver(A, B, t, mem) {
-    var sale = {}, Q = {}, fallas = [], yo
-    for (yo in { t: 1, u: 1 }) {
-        if (!A[yo] || !B[yo]) continue
-        var a = A[yo], b = B[yo], q = Q[yo] = { p: entre(a.p, b.p, t), g: mezclar(a.g || 0, b.g || 0, t), i: mezclar(a.i || 0, b.i || 0, t), r: mezclar(a.r || 0, b.r || 0, t), e: terna(a.e, b.e, t), c: terna(a.c, b.c, t) }
-        q.p[1] += Math.sin(Math.PI * t) * (B.salto && B.salto[yo] || 0)
+// Resuelve los dos cuerpos. K[yo] = {q: tronco ya mezclado, A, B: poses de donde salen y a donde van los brazos y las piernas,
+//   l: {pd: [avance, paso], ...}}: cuánto avanzó cada uno, de 0 a 1, y cuánto se aparta en el camino. pasos: cuadros de 1/60 que pasaron
+function resolver(K, mem, pasos) {
+    var sale = {}, fallas = [], yo
+    if (mem) mem.k = pasos || 1
+    for (yo in K) {
+        var q = K[yo].q
         sale[yo] = tronco(q)
         // nada del tronco atraviesa el tatami
         var abajo = Math.min(sale[yo].pelvis.p[1] - 11.5, sale[yo].pecho.p[1] - 11, lugar(sale[yo].pecho, [0, 20, 0])[1] - 10, lugar(sale[yo].cabeza, [0, 10, 1])[1] - 9)
         if (abajo < 0) { q.p[1] -= abajo; sale[yo] = tronco(q); if (abajo < -4) fallas.push([yo, "tronco bajo el tatami", -abajo]) }
     }
     var faltan = []
-    for (yo in Q) LADOS.forEach(function (l) { faltan.push([yo, l]) })
+    for (yo in K) LADOS.forEach(function (l) { faltan.push([yo, l]) })
     // primero lo que no depende de otro brazo o pierna; después, lo que agarra una manga o un tobillo
     for (var vuelta = 0; faltan.length && vuelta < 8; vuelta++) {
         faltan = faltan.filter(function (f) {
-            var yo = f[0], l = f[1], otro = yo === "t" ? "u" : "t", a = A[yo][l[0]] || CERO[l[0]], b = B[yo][l[0]] || CERO[l[0]]
+            var yo = f[0], l = f[1], otro = yo === "t" ? "u" : "t", A = K[yo].A, B = K[yo].B, a = A[l[0]] || CERO[l[0]], b = B[l[0]] || CERO[l[0]]
             var listo = [a, b].every(function (d) { var x = deQuien(d); return !x || (x.otro ? !sale[otro] || sale[otro][x.h] : sale[yo][x.h]) })
             if (!listo && vuelta < 7) return true
-            var pie = l[0].charAt(0) === "p" ? -l[1] : 0
-            var da = destino(a, A[yo], sale[yo], sale[otro] || {}, pie), db = a === b ? da : destino(b, B[yo], sale[yo], sale[otro] || {}, pie)
-            var D = { p: entre(da.p, db.p, t), k: mezclar(da.k, db.k, t) }
-            if (D.k) D.F = !da.F ? db.F : !db.F || a === b ? da.F : [entre(da.F[0], db.F[0], t), entre(da.F[1], db.F[1], t), entre(da.F[2], db.F[2], t)]
-            // el pie que va de un apoyo a otro da un paso: se levanta en el camino
-            if (da.F && db.F) D.p[1] += Math.sin(Math.PI * t) * Math.min(9, largo(menos(da.p, db.p)) * 0.22)
+            var t = K[yo].l[l[0]], pie = l[0].charAt(0) === "p" ? -l[1] : 0, vuelo = Math.sin(Math.PI * t)
+            var da = destino(a, A, sale[yo], sale[otro] || {}, pie), db = a === b && A === B ? da : destino(b, B, sale[yo], sale[otro] || {}, pie)
+            var D = { p: entre(da.p, db.p, t), k: mezclar(da.k, db.k, t) }, lejos = largo(menos(da.p, db.p))
+            if (D.k) D.F = !da.F ? db.F : !db.F || da === db ? da.F : [entre(da.F[0], db.F[0], t), entre(da.F[1], db.F[1], t), entre(da.F[2], db.F[2], t)]
+            if (da.F && db.F && vuelo > 0.001 && lejos > 2) {
+                // un paso: despega el talón, el pie viaja bajo y apoya primero la punta
+                D.p[1] += vuelo * Math.min(7, lejos * 0.17)
+                D.F = prod(D.F, giraX(Math.min(26, lejos * 0.9) * Math.sin(Math.PI * Math.min(1, t * 1.25))))
+            } else if (!pie && a !== b && vuelo > 0.001 && lejos > 12) {
+                // la mano que cambia de agarre no va derecho: se abre un poco hacia adelante
+                D.p = mas(D.p, por(sale[yo].pecho.R[2], vuelo * Math.min(7, lejos * 0.15)))
+            }
             ;["ro", "co", "pf", "w", "a"].forEach(function (k) {
                 var x = a[k], y = b[k], n = { ro: 8, co: 32, pf: 28, w: 0, a: 0 }[k]
                 if (x === undefined && y === undefined) return
                 D[k] = mezclar(x === undefined ? n : x, y === undefined ? n : y, t)
             })
-            var r = l[2](Q[yo], sale[yo], sale[otro], l[1], D, mem && (mem[yo + l[0]] = mem[yo + l[0]] || {}))
+            var r = l[2](K[yo].q, sale[yo], sale[otro], l[1], D, mem && (mem[yo + l[0]] = mem[yo + l[0]] || { de: mem }))
             if (r.falta > 3) fallas.push([yo, l[0] + " no llega", r.falta]); if (r.corto > 6) fallas.push([yo, l[0] + " muy doblado", r.corto])
             return false
         })
@@ -207,31 +234,159 @@ function resolver(A, B, t, mem) {
     sale.fallas = fallas
     return sale
 }
+// Una pose quieta
+function quieta(P) {
+    var K = {}
+    for (var yo in { t: 1, u: 1 }) if (P[yo]) { var a = P[yo]; K[yo] = { q: { p: a.p.slice(), g: a.g || 0, i: a.i || 0, r: a.r || 0, e: a.e, c: a.c }, A: a, B: a, l: { pd: 0, pi: 0, md: 0, mi: 0 } } }
+    return resolver(K)
+}
 
-// ---------- La película de una fase ----------
-// F: lista de cuadros {d: segundos, h: pausa al llegar, t, u}; el primero es de dónde sale.
-function dura(F) { var s = 0; for (var i = 1; i < F.length; i++) s += F[i].d + (F[i].h || 0); return s }
-function suavizar(x, v) { return v === 1 ? x * x : v === 2 ? 1 - (1 - x) * (1 - x) : v === 3 ? x : x * x * (3 - 2 * x) }
-function cuadro(F, s, mem) {
-    for (var i = 1; i < F.length; i++) {
-        if (s < F[i].d) return resolver(F[i - 1], F[i], suavizar(Math.max(0, s) / F[i].d, F[i].v), mem)
-        s -= F[i].d
-        if (s < (F[i].h || 0)) break
-        s -= F[i].h || 0
+// ---------- El movimiento ----------
+// Una película es una lista de poses clave {d: segundos, h: pausa al llegar, t, u}; la primera es de dónde sale.
+// Entre una y otra nada se mueve en bloque. Cada parte sigue su propia curva, que pasa por las poses clave sin frenar en ellas
+// (solo frena donde hay una pausa), y con su propio atraso: la cabeza de tori mira primero, la cadera manda, la espalda y las manos siguen.
+var COLA = 0.2
+var ATRASO = { t: { p: 0, g: 0, i: 0.02, r: 0.02, e: 0.06, c: -0.07, pie: -0.03, mano: 0.03 }, u: { p: 0.03, g: 0.03, i: 0.03, r: 0.04, e: 0.02, c: 0.1, pie: 0.06, mano: 0.04 } }
+function dura(F) { var s = COLA; for (var i = 1; i < F.length; i++) s += F[i].d + (F[i].h || 0); return s }
+
+function tiempos(F) {
+    if (F[0].en !== undefined && F.listo) return
+    var s = 0
+    F.forEach(function (k, i) { s += i ? k.d : 0; k.en = s; s += i ? k.h || 0 : 0; k.va = s })
+    F.listo = true
+}
+// Curva por los valores v (uno por pose), sin pasarse de largo. golpe: poses en las que llega con toda la velocidad
+function curva(F, v, i, x, golpe) {
+    var D = F[i].en - F[i - 1].va
+    function pend(k) { return (v(k) - v(k - 1)) / (F[k].en - F[k - 1].va) }
+    function tang(k, llega) {
+        if (llega && golpe && golpe(k)) return pend(k) * 1.6
+        if (k <= 0 || k >= F.length - 1 || F[k].h > 0.04 || golpe && golpe(k)) return 0
+        var a = pend(k), b = pend(k + 1)
+        return a * b <= 0 ? 0 : 3 * a * b / (a + b + Math.max(Math.abs(a), Math.abs(b)) * (a > 0 ? 1 : -1))
     }
-    var u = F[Math.min(i, F.length - 1)]
-    return resolver(u, u, 0, mem)
+    var A = v(i - 1), B = v(i)
+    if (A === B) return A
+    var m = tang(i - 1, false) * D, n = tang(i, true) * D, x2 = x * x, x3 = x2 * x
+    return (2 * x3 - 3 * x2 + 1) * A + (x3 - 2 * x2 + x) * m + (3 * x2 - 2 * x3) * B + (x3 - x2) * n
 }
-// Dónde está una parte: "t.manoI", con el centro de la mano, el pie o la cabeza
-function punto(esc3, n) {
-    var p = n.split("."), h = esc3[p[0]] && esc3[p[0]][p[1]]
-    if (!h) return null
-    var c = p[1].indexOf("mano") === 0 ? [0, -7, 0] : p[1].indexOf("pie") === 0 && p[1].length === 4 ? [0, -2, 5] : p[1] === "cabeza" ? [0, 10, 0] : p[1] === "pecho" ? [0, 12, 0] : p[1].length > 5 && DE_PIERNA.test(p[1]) ? [0, -20, 0] : [0, 0, 0]
-    return lugar(h, c)
+// En qué tramo cae el momento s: [i, avance], entre la pose i - 1 y la i
+function tramo(F, s) {
+    var n = F.length - 1
+    for (var i = 1; i <= n; i++) if (s < F[i].en) return [i, Math.max(0, s - F[i - 1].va) / (F[i].en - F[i - 1].va)]
+    return [n, 1]
 }
-// El recorrido de una parte durante la fase, para la flecha
-function recorrido(F, n, m) {
-    var r = [], T = dura(F)
-    for (var i = 0; i <= m; i++) { var p = punto(cuadro(F, T * i / m), n); if (p) r.push(p) }
+function viaja(P, Q, l) { var a = P[l], b = Q[l]; return a !== b && a && b && a.s && b.s && Math.abs(a.s[0] - b.s[0]) + Math.abs(a.s[1] - b.s[1]) > 7 }
+// Todo el cuerpo en el momento s
+function cuadro(F, s, mem, pasos) {
+    tiempos(F)
+    if (F.length < 2) return quieta(F[0])
+    var K = {}
+    for (var yo in ATRASO) {
+        if (!F[0][yo]) continue
+        var L = ATRASO[yo], cae = function (k) { return k > 0 && F[k][yo].cae && !F[k - 1][yo].cae }
+        var num = function (atraso, f) { var z = tramo(F, s - atraso); return curva(F, f, z[0], z[1], cae) }
+        var tres = function (n, atraso) { var z = tramo(F, s - atraso); return [0, 1, 2].map(function (j) { return curva(F, function (k) { return (F[k][yo][n] || [0, 0, 0])[j] }, z[0], z[1], cae) }) }
+        var uno = function (n) { return num(L[n], function (k) { return F[k][yo][n] || 0 }) }
+        var q = { p: tres("p", L.p), g: uno("g"), i: uno("i"), r: uno("r"), e: tres("e", L.e), c: tres("c", L.c) }
+        // respira, y al caer rebota apenas
+        var aire = Math.sin(s * 2.1 + (yo === "u" ? 0.6 : 0)) - (yo === "u" ? 0.565 : 0)
+        q.e = [q.e[0] - aire * 0.9, q.e[1], q.e[2]]; q.p = [q.p[0], q.p[1] + aire * 0.25, q.p[2]]
+        for (var k = 1; k < F.length; k++) if (cae(k) && s > F[k].en + L.p) { var x = s - F[k].en - L.p; q.p[1] += 3.4 * Math.exp(-7 * x) * Math.abs(Math.sin(12 * x)) }
+        var za = tramo(F, s - L.pie), zm = tramo(F, s - L.mano), l = {}
+        // con dos pasos en el mismo tramo, primero va un pie y después el otro
+        var A = F[za[0] - 1][yo], B = F[za[0]][yo], dos = viaja(A, B, "pd") && viaja(A, B, "pi"), primero = B.primero || "pd"
+        ;["pd", "pi", "md", "mi"].forEach(function (m) {
+            var pie = m.charAt(0) === "p", z = pie ? za : zm, x = z[1], i = z[0]
+            if (pie && dos) { x = Math.max(0, Math.min(1, (x - (m === primero ? 0 : 0.36)) / 0.64)); l[m] = x * x * (3 - 2 * x); return }
+            // sigue de largo si la pose siguiente también lo mueve
+            var entra = i > 1 && !(F[i - 1].h > 0.04) && F[i - 2][yo][m] !== F[i - 1][yo][m] ? 0.8 : 0
+            var sigue = cae(i) ? 1.6 : i < F.length - 1 && !(F[i].h > 0.04) && F[i + 1][yo][m] !== F[i][yo][m] ? 0.8 : 0
+            var x2 = x * x, x3 = x2 * x
+            l[m] = Math.max(0, Math.min(1, (x3 - 2 * x2 + x) * entra + 3 * x2 - 2 * x3 + (x3 - x2) * sigue))
+        })
+        K[yo] = { q: q, A: A, B: B, l: l, Am: F[zm[0] - 1][yo], Bm: F[zm[0]][yo] }
+        if (za[0] !== zm[0]) {      // manos y pies pueden ir por tramos distintos
+            K[yo].A = junto(A, K[yo].Am); K[yo].B = junto(B, K[yo].Bm)
+        }
+    }
+    return resolver(K, mem, pasos)
+}
+function junto(pies, manos) { return { g: pies.g, pd: pies.pd, pi: pies.pi, md: manos.md, mi: manos.mi } }
+
+// ---------- Rodaje: 60 posturas por segundo de movimiento, que se calculan una vez y quedan guardadas ----------
+// En cámara lenta se pasa de una a otra de a poco, así que se ve igual de fluida.
+var HUESOS = ["pelvis", "vientre", "pecho", "cuello", "cabeza", "brazoD", "antebrazoD", "manoD", "brazoI", "antebrazoI", "manoI", "musloD", "piernaD", "pieD", "musloI", "piernaI", "pieI"]
+var POR_SEGUNDO = 60
+function rodar(F) { tiempos(F); return { F: F, dura: dura(F), n: Math.ceil(dura(F) * POR_SEGUNDO), listos: [], mem: {} } }
+function guardar(S) {
+    var r = {}
+    for (var yo in ATRASO) {
+        if (!S[yo]) continue
+        var L = []
+        HUESOS.forEach(function (h) { var x = S[yo][h], q = cuaternion(x.R); L.push(x.p[0], x.p[1], x.p[2], q[0], q[1], q[2], q[3], x.a || 0) })
+        r[yo] = L
+    }
+    return r
+}
+function postura(P, k) {
+    k = Math.max(0, Math.min(P.n, k))
+    while (P.listos.length <= k) P.listos.push(guardar(cuadro(P.F, P.listos.length / POR_SEGUNDO, P.mem)))
+    return P.listos[k]
+}
+// Las posturas a los s segundos: para cada cuerpo, 8 números por hueso (posición, giro y mano abierta)
+function ver(P, s) {
+    var x = Math.max(0, Math.min(P.n, s * POR_SEGUNDO)), k = Math.floor(x), t = x - k, A = postura(P, k)
+    if (t < 0.02 || k >= P.n) return A
+    var B = postura(P, k + 1), r = {}
+    for (var yo in A) {
+        var a = A[yo], b = B[yo], L = new Array(a.length)
+        for (var i = 0; i < a.length; i += 8) {
+            L[i] = a[i] + (b[i] - a[i]) * t; L[i + 1] = a[i + 1] + (b[i + 1] - a[i + 1]) * t; L[i + 2] = a[i + 2] + (b[i + 2] - a[i + 2]) * t
+            var g = a[i + 3] * b[i + 3] + a[i + 4] * b[i + 4] + a[i + 5] * b[i + 5] + a[i + 6] * b[i + 6] < 0 ? -t : t, m = 0, j
+            for (j = 3; j < 7; j++) { L[i + j] = a[i + j] * (1 - t) + b[i + j] * g; m += L[i + j] * L[i + j] }
+            m = Math.sqrt(m); for (j = 3; j < 7; j++) L[i + j] /= m
+            L[i + 7] = a[i + 7]
+        }
+        r[yo] = L
+    }
+    return r
+}
+// La técnica entera, de corrido: las tres fases en una sola película, sin las pausas del medio. cortes: cuándo empieza cada fase
+function unir(fases) {
+    var F = [fases[0].c[0]], s = 0, cortes = [0]
+    fases.forEach(function (f, n) {
+        if (n) cortes.push(s)
+        f.c.slice(1).forEach(function (k) {
+            var r = {}; for (var x in k) r[x] = k[x]
+            r.h = Math.min(0.12, k.h || 0) * (n === 2 ? 1 : 0); s += r.d + r.h; F.push(r)
+        })
+    })
+    F.forEach(function (k) { delete k.en })
+    F[0] = { d: 0, t: F[0].t, u: F[0].u }
+    return { F: F, cortes: cortes }
+}
+// El centro de una parte: "t.manoI", "u.pecho"
+function centro(h) { return h.indexOf("mano") === 0 ? [0, -7, 0] : h === "pieD" || h === "pieI" ? [0, -2, 5] : h === "cabeza" ? [0, 10, 0] : h === "pecho" ? [0, 12, 0] : DE_PIERNA.test(h) ? [0, -20, 0] : [0, 0, 0] }
+function punto(S, n) { var p = n.split("."), h = S[p[0]] && S[p[0]][p[1]]; return h ? lugar(h, centro(p[1])) : null }
+// Lo mismo, en las posturas que devuelve ver()
+function puntoDe(V, n) {
+    var p = n.split("."), L = V[p[0]], i = HUESOS.indexOf(p[1]) * 8
+    if (!L || i < 0) return null
+    var c = centro(p[1]), w = L[i + 3], q = [L[i + 4], L[i + 5], L[i + 6]], t = por(cruz(q, c), 2)
+    return mas([L[i], L[i + 1], L[i + 2]], mas(c, mas(por(t, w), cruz(q, t))))
+}
+// El recorrido de una parte durante la fase, para la flecha: 14 puntos parejos y la punta. null si casi no se mueve
+function recorrido(F, n) {
+    var P = rodar(F), L = [], ac = [0], i, r = []
+    for (i = 0; i <= P.n; i++) L.push(puntoDe(postura(P, i), n))
+    for (i = 1; i < L.length; i++) ac.push(ac[i - 1] + largo(menos(L[i], L[i - 1])))
+    var T = ac[ac.length - 1]
+    if (T < 18) return null
+    for (i = 0; i <= 14; i++) {
+        var d = T * i / 14, k = 1
+        while (k < ac.length - 1 && ac[k] < d) k++
+        r.push(entre(L[k - 1], L[k], Math.min(1, (d - ac[k - 1]) / Math.max(0.001, ac[k] - ac[k - 1]))))
+    }
     return r
 }

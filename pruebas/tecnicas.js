@@ -41,6 +41,21 @@ for (const id of usadas) {
         }
     })
 }
+// la técnica entera, de corrido, pasa por las mismas posturas y no salta en los cortes; y ver() devuelve lo que se calculó
+const T0 = n; let menos = 1e9, mas = 0, suma = 0
+for (const id of usadas) {
+    const U = E.unir(M.fases3D(id)), P = E.rodar(U.F); let antes = null
+    assert(U.cortes.length === 3 && U.cortes[0] < U.cortes[1] && U.cortes[1] < U.cortes[2] && U.cortes[2] < P.dura, id)
+    for (let k = 0; k <= P.n; k++) {
+        const V = E.ver(P, k / 60); n++
+        for (const yo in V) { assert(V[yo].length === E.HUESOS.length * 8 && V[yo].every(Number.isFinite), id); if (antes) for (let i = 0; i < V[yo].length; i += 8) anota(yo + ' ' + E.HUESOS[i / 8] + ' salta', id + ' entera', Math.hypot(V[yo][i] - antes[yo][i], V[yo][i + 1] - antes[yo][i + 1], V[yo][i + 2] - antes[yo][i + 2]), 15) }
+        antes = V
+    }
+    const a = E.puntoDe(E.ver(P, 1), 't.manoD'), b = E.punto(E.cuadro(U.F, 1), 't.manoD'); assert(E.largo(E.menos(a, b)) < 9, id + ' puntoDe')
+    menos = Math.min(menos, P.n); mas = Math.max(mas, P.n); suma += P.n
+}
+assert.strictEqual(require('child_process').spawnSync('node', [path.join(__dirname, '..', 'herramientas', 'flechas.js'), 'comparar']).status, 0, 'flechas.js está viejo: node herramientas/flechas.js')
+console.log(`De corrido, cada técnica tiene ${menos} a ${mas} posturas, ${Math.round(suma / usadas.length)} en promedio`)
 const ms = Number(process.hrtime.bigint() - t0) / 1e6
 const L = Object.values(peor).sort((a, b) => b[2] - a[2]); if (v) L.forEach(q => console.log(q[1] + ': ' + q[0] + ' ' + q[2].toFixed(1)))
 console.log(`${usadas.length} técnicas, ${n} cuadros, ${(ms / n).toFixed(3)} ms por cuadro. Avisos: ${L.length}`)

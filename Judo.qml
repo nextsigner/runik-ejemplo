@@ -16,6 +16,7 @@ Rectangle {
     property string tecnica: ""          // "": la lista de técnicas
     property int fase: 0                 // 0 a 2
     property bool recorrido: false       // se está escuchando la explicación completa
+    property bool loop: false            // la técnica entera, repetida, sin voz. Sigue al cambiar de técnica
     property int momento: -1             // qué se está diciendo: -1 presentación, 0 a 2 fases, 3 punto clave
 
     readonly property var datos: cinturon >= 0 ? Tecnicas.CINTURONES[cinturon] : null
@@ -40,8 +41,8 @@ Rectangle {
         callar()
         tecnica = id
         fase = 0
-        dibujo.completa = false
-        empezar()
+        if (loop) ponerLoop(true)
+        else empezar()
     }
     function vecina(d) {
         let L = Tecnicas.lista(cinturon), i = L.indexOf(tecnica)
@@ -50,6 +51,7 @@ Rectangle {
     function irAFase(i) {
         if (i < 0 || i > 2) return
         fase = i
+        loop = false
         dibujo.completa = false
         dibujo.mostrar(tecnica, i)
     }
@@ -134,9 +136,11 @@ Rectangle {
         irAFase(i)
         decir(Tecnicas.dicho(tecnica, i))
     }
-    // El movimiento entero, sin voz: las tres fases seguidas
-    function verEntero() {
+    // La técnica entera, de corrido y repetida, sin voz
+    function ponerLoop(si) {
         callar()
+        if (!si) { irAFase(fase); return }
+        loop = true
         fase = 0
         dibujo.completa = true
         dibujo.mostrar(tecnica, 0)
@@ -157,9 +161,12 @@ Rectangle {
     Shortcut { sequence: "Space"; enabled: r.tecnica !== ""; onActivated: r.escucharODetener() }
     Shortcut { sequence: "Right"; enabled: r.tecnica !== ""; onActivated: if (r.fase < 2) r.tocarFase(r.fase + 1) }
     Shortcut { sequence: "Left"; enabled: r.tecnica !== ""; onActivated: if (r.fase > 0) r.tocarFase(r.fase - 1) }
-    Shortcut { sequence: "E"; enabled: r.tecnica !== ""; onActivated: r.verEntero() }
-    Shortcut { sequence: "L"; enabled: r.tecnica !== ""; onActivated: ajustes.lenta = !ajustes.lenta }
-    Shortcut { sequence: "G"; enabled: r.tecnica !== ""; onActivated: dibujo.otroLado() }
+    Shortcut { sequence: "Ctrl+L"; autoRepeat: false; enabled: r.tecnica !== ""; onActivated: r.ponerLoop(!r.loop) }
+    Shortcut { sequence: "Ctrl+Right"; enabled: r.tecnica !== ""; onActivated: dibujo.girar(-15) }
+    Shortcut { sequence: "Ctrl+Left"; enabled: r.tecnica !== ""; onActivated: dibujo.girar(15) }
+    Shortcut { sequence: "Ctrl+Up"; enabled: r.tecnica !== ""; onActivated: dibujo.subir(8) }
+    Shortcut { sequence: "Ctrl+Down"; enabled: r.tecnica !== ""; onActivated: dibujo.subir(-8) }
+    Shortcut { sequence: "L"; autoRepeat: false; enabled: r.tecnica !== ""; onActivated: ajustes.lenta = !ajustes.lenta }
     Shortcut { sequence: "Down"; enabled: r.tecnica !== ""; onActivated: r.vecina(1) }
     Shortcut { sequence: "Up"; enabled: r.tecnica !== ""; onActivated: r.vecina(-1) }
 
@@ -175,6 +182,7 @@ Rectangle {
         property string texto: ""
         property string leer: texto
         property bool marcado: false
+        property bool repite: false          // sigue mientras está apretado
         signal tocado()
         height: r.fs * 2.5
         radius: r.fs * 0.35
@@ -197,7 +205,8 @@ Rectangle {
             color: b.marcado && !ma.pressed ? "black" : "white"
             Accessible.ignored: true
         }
-        MouseArea { id: ma; anchors.fill: parent; onClicked: b.tocado() }
+        MouseArea { id: ma; anchors.fill: parent; onClicked: if (!b.repite) b.tocado(); onPressed: if (b.repite) b.tocado() }
+        Timer { interval: 60; repeat: true; running: b.repite && ma.pressed; onTriggered: b.tocado() }
     }
     // Cinturón dibujado: la cinta con el nudo
     component Cinta: Item {
@@ -399,10 +408,11 @@ Rectangle {
                 width: r.apaisado ? r.fs * 19 : xTecnica.width
                 x: xTecnica.width - width
                 y: r.apaisado ? 0 : filaFases.y + filaFases.height + r.fs * 0.4
-                readonly property real ancho: (width - spacing * 2) / 3
-                Boton { width: filaVista.ancho; texto: "Ver entera"; leer: "Ver el movimiento entero, sin voz" + (marcado ? ", elegido" : ""); marcado: dibujo.completa; onTocado: r.verEntero() }
+                readonly property real ancho: (width - spacing * 3) / 4
+                Boton { width: filaVista.ancho; texto: "Loop"; leer: "Repetir la técnica entera, sin voz, " + (r.loop ? "sí" : "no"); marcado: r.loop; onTocado: r.ponerLoop(!r.loop) }
                 Boton { width: filaVista.ancho; texto: "Lento"; leer: "Cámara lenta, " + (ajustes.lenta ? "sí" : "no"); marcado: ajustes.lenta; onTocado: ajustes.lenta = !ajustes.lenta }
-                Boton { width: filaVista.ancho; texto: "Girar"; leer: "Mirar desde otro lado"; onTocado: dibujo.otroLado() }
+                Boton { width: filaVista.ancho; texto: "‹ Girar"; leer: "Girar la vista a la izquierda"; repite: true; onTocado: dibujo.girar(15) }
+                Boton { width: filaVista.ancho; texto: "Girar ›"; leer: "Girar la vista a la derecha"; repite: true; onTocado: dibujo.girar(-15) }
             }
 
             Escena {

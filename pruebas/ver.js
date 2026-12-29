@@ -1,18 +1,18 @@
 // Mira las poses en la PC, con las mismas mallas y el mismo esqueleto que usa la app, en Chrome con WebGL:
 //   python3 herramientas/judoca.py /tmp/piezas.json && node pruebas/ver.js /tmp/hoja.png 6 320 260 - ogoshi uchimata
 // Argumentos: imagen, columnas, ancho y alto de cada cuadro, cámara (giro,altura,distancia, o "-" para la de la técnica) y técnicas.
-// id@fase muestra esa fase en 6 momentos; id solo, todos los cuadros clave; id~, el final de cada fase. Necesita playwright.
+// id@fase muestra esa fase en 6 momentos (o en N, con N=12 adelante); id solo, todos los cuadros clave; id~, el final de cada fase. Necesita playwright.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright')
 const d = path.join(__dirname, '..'), js = f => fs.readFileSync(path.join(d, f), 'utf8').replace(/^\.(pragma|import).*$/mg, '')
 const [sal, cols, W, H, cam, ...ids] = process.argv.slice(2)
 const pag = `<body style="margin:0;background:#000"><canvas id=c></canvas><script>
 const PZ=${fs.readFileSync('/tmp/piezas.json')};
-const E=(()=>{${js('esqueleto.js')};return {resolver,cuadro,dura,recorrido,punto,cuaternion,lugar}})();
+const E=(()=>{${js('esqueleto.js')};return {quieta,cuadro,dura,recorrido,punto,cuaternion,lugar}})();
 const M=((Esq)=>{${js('movimientos.js')};return {fases3D,CAMARA,PIEZAS,camara}})(E);
 const ids=${JSON.stringify(ids)},cols=${cols},W=${W},H=${H},cam=${JSON.stringify(cam)};
 const L=[];ids.forEach(s=>{const fin=s.endsWith('~');const [id,f]=s.replace('~','').split('@');const F=M.fases3D(id);
- if(f!==undefined){const K=F[+f],T=E.dura(K.c);for(let i=0;i<6;i++)L.push([id,E.cuadro(K.c,T*i/5),K,id+' f'+f+' '+i])}
- else F.forEach((K,n)=>K.c.forEach((q,i)=>{if(fin?i===K.c.length-1:(i||!n))L.push([id,E.resolver(q,q,0),K,id+' '+n+'.'+i])}))});
+ if(f!==undefined){const K=F[+f],T=E.dura(K.c);const N=+(location.hash.slice(1)||6),mem={};let hecho=-1;for(let i=0;i<N;i++){const h=Math.round(T*60*i/(N-1));let S;while(hecho<h)S=E.cuadro(K.c,++hecho/60,mem);L.push([id,S,K,id+' f'+f+' '+(h/60).toFixed(2)+'s'])}}
+ else F.forEach((K,n)=>K.c.forEach((q,i)=>{if(fin?i===K.c.length-1:(i||!n))L.push([id,E.quieta(q),K,id+' '+n+'.'+i])}))});
 const rows=Math.ceil(L.length/cols),c=document.getElementById('c');c.width=cols*W;c.height=rows*H;
 const g=c.getContext('webgl',{preserveDrawingBuffer:true,antialias:true});g.getExtension('OES_element_index_uint');
 const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
@@ -42,7 +42,7 @@ document.body.insertAdjacentHTML('beforeend',lab.join(''));window.res=[c.width,c
     fs.writeFileSync('/tmp/ver.html', pag)
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
     const p = await b.newPage(); p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text()))
-    await p.goto('file:///tmp/ver.html'); const r = await p.evaluate(() => window.res)
+    await p.goto('file:///tmp/ver.html#' + (process.env.N || 6)); const r = await p.evaluate(() => window.res)
     if (r) { await p.setViewportSize({ width: r[0], height: r[1] }); await p.screenshot({ path: sal }); console.log(r[2].join('\n')) }
     await b.close()
 })()

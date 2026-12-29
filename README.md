@@ -34,11 +34,14 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 
 - Al elegir una técnica, la voz explica todo y los dos judocas acompañan. **Detener** la corta.
 - **1, 2 y 3**: esa fase sola, que se repite, con su explicación.
-- **Un dedo sobre la escena** la gira y **dos dedos** la acercan o la alejan. **Girar** muestra otro lado.
-- **Ver entera**: las tres fases seguidas, sin voz. **Lento**: cámara lenta.
+- **Un dedo sobre la escena** la gira y **dos dedos** la acercan o la alejan. **‹ Girar** y **Girar ›** hacen lo mismo; si se dejan
+  apretados, sigue girando.
+- **Loop**: la técnica entera, de corrido y repetida, sin voz. Sigue activo al pasar a otra técnica.
+- **Lento**: cámara lenta, a un cuarto de la velocidad.
 - **Anterior** y **Siguiente**: otra técnica del mismo cinturón. **Voz**: lenta, normal o rápida.
-- Con teclado: izquierda y derecha cambian de fase, arriba y abajo de técnica, espacio escucha o detiene,
-  E muestra la técnica entera, L es cámara lenta, G gira y Escape vuelve. Con mouse, arrastrar gira y la rueda acerca.
+- Con teclado: izquierda y derecha cambian de fase, arriba y abajo de técnica, espacio escucha o detiene
+  y Escape vuelve. **Ctrl + izquierda o derecha** gira la vista, **Ctrl + arriba o abajo** la sube o la baja, **Ctrl + L** activa o
+  quita el loop y **L**, la cámara lenta. Con mouse, arrastrar gira y la rueda acerca.
 - Tori va de azul y uke de blanco. Los puntos amarillos con punta marcan el recorrido de una mano; los rojos, el de una pierna o
   el de la caída. El círculo rojo marca dónde está el contacto.
 - En los saludos, posturas y caídas las tres partes son pasos, y en el suelo son entrada, posición y control.
@@ -48,7 +51,9 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - `tecnicas.js`: los cinturones, los textos y cómo se pronuncian los nombres japoneses.
 - `movimientos.js`: el movimiento de cada técnica, cuadro clave por cuadro clave. Cómo se escribe está explicado al principio.
 - `esqueleto.js`: el cuerpo. Rodillas y codos son bisagras con tope, así que no pueden doblarse para el lado equivocado, y las
-  manos quedan prendidas de la solapa o de la manga mientras los dos se mueven.
+  manos quedan prendidas de la solapa o de la manga mientras los dos se mueven. También hace el movimiento entre una pose y otra, a
+  60 posturas por segundo, con cada parte del cuerpo a su propio tiempo.
+- `flechas.js`: los recorridos marcados. Se rehace con `node herramientas/flechas.js` después de tocar los movimientos.
 - `Escena.qml`: la escena en QtQuick3D, la cámara y las flechas.
 - `cuerpo/`: las piezas del judoca (formato `.mesh`), hechas con `python3 herramientas/judoca.py`. No hay modelos de terceros.
 - `Judo.qml`: las pantallas y la voz (Qt TextToSpeech). `main.qml` la carga y, si falla, muestra el error.

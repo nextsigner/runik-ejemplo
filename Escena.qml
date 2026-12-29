@@ -2,9 +2,10 @@ import QtQuick
 import QtQuick3D
 import "esqueleto.js" as Esq
 import "movimientos.js" as Mov
+import "flechas.js" as Flechas
 
 // Los dos judocas en 3D, en movimiento. Se gira con un dedo y se acerca con dos.
-// Repite la fase elegida; con "completa" pasa las tres seguidas.
+// Repite la fase elegida; con "completa" repite la técnica entera, de corrido.
 Item {
     id: e
     property string tecnica: ""
@@ -13,12 +14,13 @@ Item {
     property bool lenta: false
     property color cinto: "white"            // el cinturón de tori
     property bool activa: true
-    signal pasoA(int fase)                   // en modo completa, empezó otra fase
+    signal pasoA(int fase)                   // en la técnica completa, empezó otra fase
 
-    property var peli: null                  // las tres fases
-    property real reloj: 0                   // segundos dentro de la fase
-    property real duracion: 1
-    readonly property real espera: completa ? (fase === 2 ? 1.8 : 0.25) : 1.6
+    property var fases: null                 // las tres fases de la técnica
+    property var peli: null                  // lo que se está pasando: ver rodar(), en esqueleto.js
+    property var guardadas: ({})             // las películas de esta técnica que ya se pasaron
+    property real reloj: 0                   // segundos de película
+    readonly property real espera: 1.2       // cuánto queda quieta al final, antes de repetir
     property real giro: 0                    // lo que giró y acercó el dedo, además de la cámara de cada técnica
     property real altura: 0
     property real acerca: 1
@@ -28,96 +30,104 @@ Item {
     function mostrar(id, f) {
         if (id !== tecnica) {
             tecnica = id
-            peli = id !== "" ? Mov.fases3D(id) : null
-            if (peli) cam = Mov.camara(id)
+            guardadas = {}
+            fases = id !== "" ? Mov.fases3D(id) : null
+            if (fases) cam = Mov.camara(id)
             enderezar()
         }
-        if (!peli) return
-        fase = f
+        if (!fases) { peli = null; return }
+        let cual = completa ? "entera" : String(f)
+        if (!guardadas[cual]) {
+            let p
+            if (completa) {
+                let u = Esq.unir(fases)
+                p = Esq.rodar(u.F)
+                p.cortes = u.cortes
+            } else p = Esq.rodar(fases[f].c)
+            guardadas[cual] = p
+        }
+        peli = guardadas[cual]
+        fase = completa ? 0 : f
         reloj = 0
-        duracion = Esq.dura(peli[f].c)
         ponerFlechas()
         dibujar(true)
     }
-    function enderezar() { animGiro.stop(); giro = 0; altura = 0; acerca = 1 }
+    function enderezar() { animGiro.stop(); animAltura.stop(); giro = 0; altura = 0; acerca = 1 }
 
-    property var memoria: ({})
     function dibujar(deGolpe) {
         if (!peli || rep.count === 0) return
-        if (deGolpe) memoria = {}
-        let F = peli[fase], s = Esq.cuadro(F.c, reloj, memoria)
+        let v = Esq.ver(peli, reloj)
         for (let i = 0; i < rep.count; i++) {
-            let m = rep.objectAt(i)
-            if (!m) continue
-            let cuerpo = s[m.quien]
-            if (!cuerpo) { m.visible = false; continue }
-            let h = cuerpo[m.pieza[0]]
-            m.visible = m.pieza[3] === undefined || m.pieza[3] === (h.a > 0.5 ? 1 : 0)
-            if (!m.visible) continue
-            let q = Esq.cuaternion(h.R)
-            m.position = Qt.vector3d(h.p[0], h.p[1], h.p[2])
-            m.rotation = Qt.quaternion(q[0], q[1], q[2], q[3])
+            let o = rep.objectAt(i)
+            if (!o) continue
+            let L = v[o.quien], k = o.hueso
+            if (!L) { o.visible = false; continue }
+            o.visible = o.pieza[3] === undefined || o.pieza[3] === (L[k + 7] > 0.5 ? 1 : 0)
+            if (!o.visible) continue
+            o.position = Qt.vector3d(L[k], L[k + 1], L[k + 2])
+            o.rotation = Qt.quaternion(L[k + 3], L[k + 4], L[k + 5], L[k + 6])
         }
         // la cámara acompaña a los dos
-        let a = s.t.pelvis.p, b = s.u ? s.u.pelvis.p : a, k = deGolpe ? 1 : 0.08
+        let a = v.t, b = v.u ? v.u : a, k = deGolpe ? 1 : 0.08 * ritmo
         let c = Qt.vector3d((a[0] + b[0]) / 2, cam[3], (a[2] + b[2]) / 2)
         centro = Qt.vector3d(centro.x + (c.x - centro.x) * k, c.y, centro.z + (c.z - centro.z) * k)
         // los contactos se marcan cuando ya se está llegando a la posición
-        let marca = reloj > duracion * 0.45
+        let marca = !completa && reloj > peli.dura * 0.45
         for (let i = 0; i < aros.count; i++) {
-            let o = aros.objectAt(i), n = F.pt[i], p = marca && n ? Esq.punto(s, n) : null
+            let o = aros.objectAt(i), n = fases[fase].pt[i], p = marca && n ? Esq.puntoDe(v, n) : null
             if (!o) continue
             o.visible = !!p
             if (p) o.position = Qt.vector3d(p[0], p[1], p[2]).plus(haciaCamara.times(26))
         }
     }
 
-    // El recorrido de las partes que importan: puntos que crecen y una punta
+    // El recorrido de las partes que importan: puntos que crecen y una punta. Vienen calculados en flechas.js
     function ponerFlechas() {
-        let F = peli[fase], n = 14
+        let F = fases[fase], todas = Flechas.F[tecnica]
         for (let j = 0; j < 2; j++) {
-            let L = F.fl[j] ? Esq.recorrido(F.c, F.fl[j], 60) : [], largo = 0, ac = [0]
-            for (let i = 1; i < L.length; i++) { largo += Esq.largo(Esq.menos(L[i], L[i - 1])); ac.push(largo) }
-            let rojo = !!F.fl[j] && F.fl[j].indexOf("mano") < 0, sirve = largo > 18
-            for (let i = 0; i < n; i++) {
-                let o = puntos.objectAt(j * n + i)
+            let L = completa || !todas ? null : todas[fase][j], esRojo = !!F.fl[j] && F.fl[j].indexOf("mano") < 0
+            for (let i = 0; i < 14; i++) {
+                let o = puntos.objectAt(j * 14 + i)
                 if (!o) continue
-                o.visible = sirve
-                o.rojo = rojo
-                if (!sirve) continue
-                let d = largo * i / n, k = 1
-                while (k < ac.length - 1 && ac[k] < d) k++
-                let p = Esq.entre(L[k - 1], L[k], (d - ac[k - 1]) / Math.max(0.001, ac[k] - ac[k - 1])), t = 0.018 + 0.022 * i / n
-                o.position = Qt.vector3d(p[0], p[1], p[2])
+                o.visible = !!L
+                o.rojo = esRojo
+                if (!L) continue
+                let t = 0.018 + 0.022 * i / 14
+                o.position = Qt.vector3d(L[i * 3], L[i * 3 + 1], L[i * 3 + 2])
                 o.scale = Qt.vector3d(t, t, t)
             }
             let c = conos.objectAt(j)
             if (!c) continue
-            c.visible = sirve
-            c.rojo = rojo
-            if (!sirve) continue
-            let k = L.length - 1, f = L[k]
-            while (k > 0 && ac[k] > largo - 9) k--
-            let Y = Esq.uni(Esq.menos(f, L[k])), X = Esq.uni(Esq.cruz(Y, Math.abs(Y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), q = Esq.cuaternion([X, Y, Esq.cruz(X, Y)])
+            c.visible = !!L
+            c.rojo = esRojo
+            if (!L) continue
+            let f = [L[42], L[43], L[44]], Y = Esq.uni(Esq.menos(f, [L[39], L[40], L[41]]))
+            let X = Esq.uni(Esq.cruz(Y, Math.abs(Y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), q = Esq.cuaternion([X, Y, Esq.cruz(X, Y)])
             c.position = Qt.vector3d(f[0] - Y[0] * 6, f[1] - Y[1] * 6, f[2] - Y[2] * 6)
             c.rotation = Qt.quaternion(q[0], q[1], q[2], q[3])
         }
     }
 
+    readonly property real velocidad: lenta ? 0.25 : 1
+    property real ritmo: 1                   // cuántos cuadros de 1/60 pasaron desde el anterior
     FrameAnimation {
         running: e.activa && e.visible && e.peli !== null
         onTriggered: {
-            e.reloj += Math.min(0.1, frameTime) * (e.lenta ? 0.35 : 1)
-            if (e.reloj > e.duracion + e.espera) {
-                if (e.completa) {
-                    let f = (e.fase + 1) % 3
-                    e.mostrar(e.tecnica, f)
-                    e.pasoA(f)
-                } else {
-                    e.reloj = 0
-                    e.dibujar(true)
-                }
-            } else e.dibujar(false)
+            let dt = Math.min(0.1, frameTime)
+            e.ritmo = Math.min(4, dt * 60)
+            e.reloj += dt * e.velocidad
+            // la pausa del final dura lo mismo en cámara lenta
+            if (e.reloj > e.peli.dura + e.espera * e.velocidad) {
+                e.reloj = 0
+                if (e.completa) { e.fase = 0; e.pasoA(0) }
+                e.dibujar(true)
+                return
+            }
+            if (e.completa) {
+                let c = e.peli.cortes, f = e.reloj >= c[2] ? 2 : e.reloj >= c[1] ? 1 : 0
+                if (f !== e.fase) { e.fase = f; e.pasoA(f) }
+            }
+            e.dibujar(false)
         }
     }
 
@@ -185,6 +195,7 @@ Item {
                 required property int index
                 readonly property string quien: index < Mov.PIEZAS.length ? "t" : "u"
                 readonly property var pieza: Mov.PIEZAS[index % Mov.PIEZAS.length]
+                readonly property int hueso: Esq.HUESOS.indexOf(pieza[0]) * 8
                 source: Qt.resolvedUrl("cuerpo/" + pieza[1] + ".mesh")
                 materials: [ quien === "t" ? { gi: tGi, solapa: tSolapa, cinto: tCinto, piel: piel, pelo: tPelo, cara: cara, ojo: ojo }[pieza[2]]
                                            : { gi: uGi, solapa: uSolapa, cinto: uCinto, piel: piel, pelo: uPelo, cara: cara, ojo: ojo }[pieza[2]] ]
@@ -216,7 +227,7 @@ Item {
         touchPoints: [ TouchPoint { id: d1 }, TouchPoint { id: d2 } ]
         property real antes: 0
         function separacion() { return Math.sqrt(Math.pow(d1.x - d2.x, 2) + Math.pow(d1.y - d2.y, 2)) }
-        onPressed: { animGiro.stop(); antes = d1.pressed && d2.pressed ? separacion() : 0 }
+        onPressed: { animGiro.stop(); animAltura.stop(); antes = d1.pressed && d2.pressed ? separacion() : 0 }
         onReleased: antes = 0
         onUpdated: {
             if (d1.pressed && d2.pressed) {
@@ -231,6 +242,17 @@ Item {
         }
     }
     WheelHandler { onWheel: (w) => e.acerca = Math.max(0.4, Math.min(1.8, e.acerca * (w.angleDelta.y > 0 ? 0.9 : 1.11))) }
-    NumberAnimation { id: animGiro; target: e; property: "giro"; duration: 500; easing.type: Easing.InOutQuad }
-    function otroLado() { animGiro.stop(); animGiro.from = giro; animGiro.to = giro + 60; animGiro.start() }
+    // Girar de a poco. Si la tecla o el botón siguen apretados, el giro sigue parejo.
+    NumberAnimation { id: animGiro; target: e; property: "giro"; duration: 220; easing.type: Easing.OutQuad }
+    NumberAnimation { id: animAltura; target: e; property: "altura"; duration: 220; easing.type: Easing.OutQuad }
+    function girar(d) {
+        let hasta = animGiro.running ? animGiro.to : giro
+        if (Math.abs(hasta - giro) > 25) return
+        animGiro.stop(); animGiro.from = giro; animGiro.to = hasta + d; animGiro.start()
+    }
+    function subir(d) {
+        let hasta = animAltura.running ? animAltura.to : altura
+        if (Math.abs(hasta - altura) > 18) return
+        animAltura.stop(); animAltura.from = altura; animAltura.to = Math.max(2 - cam[1], Math.min(85 - cam[1], hasta + d)); animAltura.start()
+    }
 }
