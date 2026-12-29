@@ -1,45 +1,49 @@
-# runik-ejemplo · Chat JSON
+# runik-ejemplo · TV del mundo
 
-App QML para [Runik](https://github.com/nextsigner/runik) que se conecta a un
-servidor [jsonwss](https://github.com/nextsigner/jsonwss). Cada JSON que manda
-cualquier cliente rebota a todos los de la misma sala, como un chat de JSON.
+App QML para [Runik](https://github.com/nextsigner/runik) que muestra **canales de televisión de todo el mundo**, con
+las listas públicas de [iptv-org](https://github.com/iptv-org/iptv).
 
-**Requiere Runik compilado con QtWebSockets** (`QT += websockets`, ver
-`WEBSOCKETS.md` en el repo de Runik). Con un APK viejo, la app muestra el error
-`module "QtWebSockets" is not installed` en vez de cerrarse.
+Runik es una aplicación de Android que abre apps hechas en QML desde GitHub.
 
-## Cómo probar
+## Probarla
 
-1. En el servidor: `python3 jsonwss.py` (puerto 8765 por defecto).
-2. En Runik ingresá `https://github.com/nextsigner/runik-ejemplo` y tocá **Actualizar**.
-3. En **Ajustes** poné `ws://192.168.1.12:8765/general` (ya viene cargada) y tu nombre, y tocá **Conectar**.
-4. Abrí la misma app en otra ventana de Runik (**Otra ventana**), en otro
-   celular o en la PC, con otro nombre: lo que escribe uno aparece en todos.
-
-La dirección y el nombre quedan guardados; la próxima vez se conecta sola.
+1. **Instalar Runik** desde [Runik Releases](https://github.com/nextsigner/runik/releases/latest):
+   - `..._arm64-v8a.apk`: celulares de 64 bits, casi todos los actuales.
+   - `..._armeabi-v7a.apk`: equipos de 32 bits, como algunas radios Android de auto.
+2. Abrir Runik, escribir `https://github.com/nextsigner/runik-ejemplo` y tocar **Actualizar**.
+3. Tocar **DESCARGAR EL REPRODUCTOR RECOMENDADO** (23 MB, una sola vez): es
+   [runik-video-plugin](https://github.com/nextsigner/runik-video-plugin). Sin él se usa el reproductor de Qt que trae
+   Runik, que no abre algunos canales.
 
 ## Uso
 
-- Letra grande, en negrita, blanco sobre negro. Para agrandar o achicar todo,
-  cambiar `property real escala: 1.9` al principio de `ChatJson.qml`.
+- **Países**, **Idiomas** y **Temas**: se elige uno y aparecen sus canales. Arriba hay un buscador.
+- **Buscar en todo el mundo**: todos los canales en una sola lista. Se descargan varios MB.
+- **Favoritos**: se agregan con **FAVORITO** mientras se mira un canal.
+- **Seguir con…**: el último canal que se miró.
+- Mirando un canal, un toque muestra u oculta los controles.
 
-- **Chat**: lo que escribís se manda como
-  `{"tipo":"chat","de":"Ricardo","texto":"hola","app":"runik-ejemplo","_id_cliente":3}`.
-- **JSON**: tocá el botón **Chat** para pasar a modo **JSON** y lo que escribas
-  se manda tal cual (tiene que ser JSON válido). Sirve para probar los mensajes
-  que después van a usar otras apps.
-- Tocar un mensaje muestra el JSON completo que llegó.
-- Los mensajes de otras apps (sin `texto`) se muestran como JSON.
-- Los mensajes nuevos aparecen **arriba**, junto a la caja de escribir, para que
-  el teclado no los tape.
-- Con TalkBack, los mensajes que llegan se anuncian en voz alta.
-- Cambiando la sala en la dirección (`/general`, `/zool`, …) cada grupo de apps
-  queda separado.
+| Tecla | Mirando un canal | En las listas |
+|---|---|---|
+| Arriba / Abajo | Canal anterior / siguiente | Recorrer |
+| Izquierda / Derecha | Volumen | |
+| Espacio | Pausa | |
+| Intro | Mostrar u ocultar los controles | Abrir |
+| F | Favorito | |
+| A | Imagen: entera, llenar o estirar | |
+| Escape | Volver | Volver |
 
-## Estructura
+## Por qué algunos canales no andan
 
-- `main.qml`: lanzador mínimo. Carga `ChatJson.qml` y, si falla, muestra el
-  error de QML en pantalla para copiarlo.
-- `ChatJson.qml`: la app de chat.
+La app no tiene canales propios: iptv-org junta enlaces públicos que manda la gente. Muchos se apagan o cambian de
+dirección. Los que dicen *Puede estar bloqueado fuera de su país* suelen verse solo ahí, y otros no emiten todo el día.
+Mirar televisión usa muchos datos: conviene el Wi-Fi.
 
-La app anterior (prueba de accesibilidad) quedó en el historial de este repositorio.
+## Archivos
+
+- `main.qml`: abre `Iptv.qml` y, si falla, muestra el error para copiarlo.
+- `Iptv.qml`: la app. `MotorQt.qml`: el reproductor de reserva.
+- `m3u.js`: lee las listas. Se prueba con `node pruebas/m3u.js`.
+- `listas.js`: países, idiomas y temas, en español.
+
+Las apps anteriores (chat JSON y otras) quedaron en el historial de este repositorio.
