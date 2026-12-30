@@ -54,11 +54,13 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 Con una técnica abierta y el celular **en vertical**, **Ctrl + G** graba un video en `Descargas/<nombre de la técnica>.mp4`:
 
 1. Android pide permiso para grabar la pantalla, cada vez. Si deja elegir, hay que compartir la pantalla completa.
-2. Dos segundos quieto, y la voz explica: presentación, kuzushi, tsukuri y kake, a velocidad normal.
-3. Avisa que sigue en cámara lenta y muestra la técnica entera mientras la cámara da una vuelta alrededor.
-4. Tres segundos de pausa y el cierre: "Creado en Runik".
+2. Tres placas de letras blancas sobre negro: "Ricardo Martín Pizarro presenta" (5 segundos), "Técnica de Judo" (5) y el cinturón con el
+   nombre de la técnica (7).
+3. Dos segundos quieto, y la voz explica: presentación, kuzushi, tsukuri y kake, a velocidad normal.
+4. Avisa que sigue en cámara lenta y muestra la técnica entera mientras la cámara da una vuelta alrededor.
+5. Tres segundos de pausa y el cierre, de 7 segundos: "Creado en Runik" y, al pie, "Buenos Aires Argentina 2027".
 
-Dura entre uno y un minuto y medio, según la técnica. En horizontal no graba y avisa. Mientras graba no hay botones y los toques no
+Dura cerca de un minuto y medio, según la técnica. En horizontal no graba y avisa. Mientras graba no hay botones y los toques no
 hacen nada; **Ctrl + G** o **Escape** cancelan sin guardar. Si ya había un video de esa técnica, lo reemplaza. Conviene activar
 *No molestar*, para que no aparezcan notificaciones.
 

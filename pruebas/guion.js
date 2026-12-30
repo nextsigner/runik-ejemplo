@@ -7,8 +7,8 @@ M.ajustes = lee("ajustes.js").A
 
 let total = 0, peor = 0, ids = process.argv[2] ? [process.argv[2]] : Object.keys(T.T)
 for (const id of ids) {
-    const textos = G.textos(T, id), F = M.fases3D(id), dura = F.map(f => E.rodar(f.c).dura), larga = E.rodar(E.unir(F).F).dura
-    let t = 0, peli = null, voz = null, tiempo = null, fin = false, log = [], giro = 0, dicho = 0
+    const textos = G.textos(T, id), carteles = G.placas(T, id), F = M.fases3D(id), dura = F.map(f => E.rodar(f.c).dura), larga = E.rodar(E.unir(F).F).dura
+    let t = 0, peli = { quieta: true }, voz = null, tiempo = null, fin = false, log = [], giro = 0, dicho = 0
     const anotar = x => log.push([t.toFixed(1), x])
     const e = {
         fase: (f, quieta) => { peli = { dura: dura[f], r: 0, quieta, v: 1, repite: true }; anotar("fase " + f + (quieta ? " quieta" : "")) },
@@ -16,7 +16,7 @@ for (const id of ids) {
         decir: i => { if (i !== dicho) throw id + ": se saltea una frase"; dicho++; voz = { i, hasta: t + textos[i].length / 14 }; anotar("dice: " + textos[i].slice(0, 60)) },
         esperar: ms => { tiempo = t + ms / 1000; anotar("espera " + ms) },
         alFinal: () => !peli.quieta && peli.r >= peli.dura + 0.5 * peli.v,
-        cierre: () => anotar("Creado en Runik"),
+        placa: n => { if (n >= 0) anotar("placa: " + carteles[n].renglones.map(x => x[0]).concat(carteles[n].pie).join(" / ")) },
         terminar: () => { fin = true; anotar("fin") }
     }
     const g = G.crear(e)
@@ -34,6 +34,7 @@ for (const id of ids) {
         }
     }
     if (dicho !== 5) throw id + ": faltan frases"
+    if (!/^Cinturón \S+$/.test(carteles[2].renglones[0][0])) throw id + ": sin cinturón"
     if (giro > 375) throw id + ": gira de más"
     if (textos.some(x => /undefined|null/.test(x))) throw id + ": texto roto"
     total += t; peor = Math.max(peor, t)

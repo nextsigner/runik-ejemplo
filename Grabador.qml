@@ -13,7 +13,8 @@ Item {
     property bool activo: false              // desde Ctrl+G hasta que el archivo queda guardado
     property bool filmando: false            // ya se ve como en el video, sin botones ni carteles
     property bool lenta: false
-    property bool enCierre: false
+    property var placas: []                  // ver placas(), en guion.js
+    property int placa: -1                   // la que se ve, o -1
     property string cartel: ""               // qué está haciendo, antes de empezar
     property var plugin: null
     property var guion: null
@@ -28,7 +29,7 @@ Item {
         tecnica = id
         activo = true
         filmando = false
-        enCierre = false
+        placa = -1
         lenta = false
         cartel = "Preparando la grabación…"
         fijarPantalla(true)
@@ -57,7 +58,12 @@ Item {
             if (error !== "") g.fallar(error)
             else g.pedirPantalla()
         })
-        p.estadoChanged.connect(function () { if (g.activo && p.estado === "preparando") { g.cartel = ""; g.filmando = true } })
+        p.estadoChanged.connect(function () {
+            if (!g.activo || p.estado !== "preparando") return
+            g.cartel = ""
+            g.placa = 0                  // el video ya empieza en negro
+            g.filmando = true
+        })
         p.iniciada.connect(function () { if (g.activo) g.guion.empezar() })
         p.dicho.connect(function (i) { if (g.guion) g.guion.hecho("voz") })
         p.terminada.connect(function (archivo, error) { if (g.activo) g.terminar(archivo, error) })
@@ -76,9 +82,10 @@ Item {
             decir: function (i) { g.plugin.decir(i) },
             esperar: function (ms) { tiempo.interval = ms; tiempo.restart() },
             alFinal: function () { return g.escena.enPausa() },
-            cierre: function () { g.enCierre = true },
+            placa: function (n) { g.placa = n },
             terminar: function () { g.plugin.detener() }
         })
+        placas = Guion.placas({ T: Tecnicas.T, CINTURONES: Tecnicas.CINTURONES, lista: Tecnicas.lista }, tecnica)
         mostrar(false, 0, true)
         cartel = "Aceptá el cartel de Android para grabar la pantalla."
         // El video tiene la forma de la pantalla
@@ -124,7 +131,7 @@ Item {
         guion = null
         activo = false
         filmando = false
-        enCierre = false
+        placa = -1
         lenta = false
         cartel = ""
         escena.girando = 0
@@ -173,33 +180,42 @@ Item {
             horizontalAlignment: Text.AlignHCenter
         }
     }
+    // Las placas del principio y del final
     Rectangle {
+        id: fondo
+        readonly property var datos: g.placas[g.placa] || { renglones: [], pie: "" }
         anchors.fill: parent
-        visible: g.enCierre
+        visible: g.placa >= 0
         color: "black"
         Column {
             anchors.centerIn: parent
             width: parent.width * 0.88
             spacing: g.fs * 1.4
-            Text {
-                width: parent.width
-                text: "Creado en Runik"
-                color: "white"
-                font.bold: true
-                font.pixelSize: g.fs * 2.4
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 10
-                horizontalAlignment: Text.AlignHCenter
+            Repeater {
+                model: fondo.datos.renglones
+                Text {
+                    required property var modelData
+                    width: parent.width
+                    text: modelData[0]
+                    color: "white"
+                    font.bold: true
+                    font.pixelSize: g.fs * modelData[1]
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                }
             }
-            Text {
-                width: parent.width
-                text: "Una aplicación desarrollada por Ricardo Martín Pizarro"
-                color: "white"
-                font.bold: true
-                font.pixelSize: g.fs * 1.4
-                wrapMode: Text.WordWrap
-                horizontalAlignment: Text.AlignHCenter
-            }
+        }
+        Text {
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: g.fs * 3
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width * 0.88
+            text: fondo.datos.pie
+            color: "white"
+            font.bold: true
+            font.pixelSize: g.fs * 1.3
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
         }
     }
 }
