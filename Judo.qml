@@ -9,7 +9,9 @@ Rectangle {
     color: "black"
     property real fs: 20
     readonly property real m: fs * 0.8
-    readonly property bool apaisado: width > height
+    readonly property bool apaisado: width > height      // acostado (landscape). Si no, vertical (portrait)
+    readonly property bool grabando: grabador.activo
+    readonly property bool filmando: grabador.filmando    // la pantalla como sale en el video: sin botones
     readonly property color destacado: "#ffd400"
 
     property int cinturon: -1            // -1: la lista de cinturones
@@ -32,6 +34,7 @@ Rectangle {
     // ---------- Navegación ----------
     // true si volvió una pantalla; false si ya estaba en la primera (main.qml cierra la app)
     function atras() {
+        if (grabando) { grabador.cancelar(); return true }
         callar()
         if (tecnica !== "") { tecnica = ""; return true }
         if (cinturon >= 0) { cinturon = -1; return true }
@@ -39,6 +42,7 @@ Rectangle {
     }
     function abrir(id) {
         callar()
+        avisoVideo = ""
         tecnica = id
         fase = 0
         if (loop) ponerLoop(true)
@@ -156,19 +160,39 @@ Rectangle {
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) r.callar() }
     }
 
+    // ---------- Video ----------
+    property string avisoVideo: ""
+    property bool avisoMalo: false
+    // Ctrl+G: graba en Descargas el video de la técnica que se está viendo. Solo con la pantalla en vertical.
+    function grabar() {
+        if (grabando) { grabador.cancelar(); return }
+        callar()
+        if (apaisado) { avisar("Para grabar el video, poné el celular en vertical.", true); return }
+        avisoVideo = ""
+        loop = false
+        grabador.empezar(tecnica)
+    }
+    function avisar(texto, malo) {
+        avisoMalo = malo
+        avisoVideo = texto
+        flTexto.contentY = 0
+        if (typeof accesibilidad !== "undefined") accesibilidad.anunciar(texto)
+    }
+
     // ---------- Teclado ----------
+    Shortcut { sequence: "Ctrl+G"; autoRepeat: false; enabled: r.tecnica !== ""; onActivated: r.grabar() }
     Shortcut { sequence: "Esc"; onActivated: if (!r.atras()) Qt.quit() }
-    Shortcut { sequence: "Space"; enabled: r.tecnica !== ""; onActivated: r.escucharODetener() }
-    Shortcut { sequence: "Right"; enabled: r.tecnica !== ""; onActivated: if (r.fase < 2) r.tocarFase(r.fase + 1) }
-    Shortcut { sequence: "Left"; enabled: r.tecnica !== ""; onActivated: if (r.fase > 0) r.tocarFase(r.fase - 1) }
-    Shortcut { sequence: "Ctrl+L"; autoRepeat: false; enabled: r.tecnica !== ""; onActivated: r.ponerLoop(!r.loop) }
-    Shortcut { sequence: "Ctrl+Right"; enabled: r.tecnica !== ""; onActivated: dibujo.girar(-15) }
-    Shortcut { sequence: "Ctrl+Left"; enabled: r.tecnica !== ""; onActivated: dibujo.girar(15) }
-    Shortcut { sequence: "Ctrl+Up"; enabled: r.tecnica !== ""; onActivated: dibujo.subir(8) }
-    Shortcut { sequence: "Ctrl+Down"; enabled: r.tecnica !== ""; onActivated: dibujo.subir(-8) }
-    Shortcut { sequence: "L"; autoRepeat: false; enabled: r.tecnica !== ""; onActivated: ajustes.lenta = !ajustes.lenta }
-    Shortcut { sequence: "Down"; enabled: r.tecnica !== ""; onActivated: r.vecina(1) }
-    Shortcut { sequence: "Up"; enabled: r.tecnica !== ""; onActivated: r.vecina(-1) }
+    Shortcut { sequence: "Space"; enabled: r.tecnica !== "" && !r.grabando; onActivated: r.escucharODetener() }
+    Shortcut { sequence: "Right"; enabled: r.tecnica !== "" && !r.grabando; onActivated: if (r.fase < 2) r.tocarFase(r.fase + 1) }
+    Shortcut { sequence: "Left"; enabled: r.tecnica !== "" && !r.grabando; onActivated: if (r.fase > 0) r.tocarFase(r.fase - 1) }
+    Shortcut { sequence: "Ctrl+L"; autoRepeat: false; enabled: r.tecnica !== "" && !r.grabando; onActivated: r.ponerLoop(!r.loop) }
+    Shortcut { sequence: "Ctrl+Right"; enabled: r.tecnica !== "" && !r.grabando; onActivated: dibujo.girar(-15) }
+    Shortcut { sequence: "Ctrl+Left"; enabled: r.tecnica !== "" && !r.grabando; onActivated: dibujo.girar(15) }
+    Shortcut { sequence: "Ctrl+Up"; enabled: r.tecnica !== "" && !r.grabando; onActivated: dibujo.subir(8) }
+    Shortcut { sequence: "Ctrl+Down"; enabled: r.tecnica !== "" && !r.grabando; onActivated: dibujo.subir(-8) }
+    Shortcut { sequence: "L"; autoRepeat: false; enabled: r.tecnica !== "" && !r.grabando; onActivated: ajustes.lenta = !ajustes.lenta }
+    Shortcut { sequence: "Down"; enabled: r.tecnica !== "" && !r.grabando; onActivated: r.vecina(1) }
+    Shortcut { sequence: "Up"; enabled: r.tecnica !== "" && !r.grabando; onActivated: r.vecina(-1) }
 
     // ---------- Piezas ----------
     component Letra: Text {
@@ -381,17 +405,18 @@ Rectangle {
             visible: r.tecnica !== ""
             readonly property real anchoIzq: r.apaisado ? width * 0.55 : width
 
-            Boton { id: btnVolver2; width: r.fs * 5.5; texto: "‹ Volver"; leer: "Volver"; onTocado: r.atras() }
+            Boton { id: btnVolver2; visible: !r.filmando; width: r.fs * 5.5; texto: "‹ Volver"; leer: "Volver"; onTocado: r.atras() }
             Column {
                 id: xNombre
-                anchors.left: btnVolver2.right
-                anchors.leftMargin: r.m
+                anchors.left: r.filmando ? parent.left : btnVolver2.right
+                anchors.leftMargin: r.filmando ? 0 : r.m
                 anchors.right: r.apaisado ? filaVista.left : parent.right
                 anchors.rightMargin: r.apaisado ? r.m : 0
                 Letra {
                     width: parent.width
                     text: r.t ? r.t[0] : ""
-                    font.pixelSize: r.fs * 1.5
+                    font.pixelSize: r.fs * (r.filmando ? 2.2 : 1.5)
+                    horizontalAlignment: r.filmando ? Text.AlignHCenter : Text.AlignLeft
                     wrapMode: Text.NoWrap
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: r.fs * 0.8
@@ -399,11 +424,12 @@ Rectangle {
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
                 }
-                Letra { width: parent.width; text: r.t ? r.t[1] : ""; font.pixelSize: r.fs * 0.9; wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: r.fs * 0.6 }
+                Letra { width: parent.width; text: r.t ? r.t[1] : ""; font.pixelSize: r.fs * (r.filmando ? 1.2 : 0.9); horizontalAlignment: r.filmando ? Text.AlignHCenter : Text.AlignLeft; wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: r.fs * 0.6 }
             }
             // Cómo se mira: acostado, arriba a la derecha; en vertical, debajo de las fases
             Row {
                 id: filaVista
+                visible: !r.filmando
                 spacing: r.fs * 0.4
                 width: r.apaisado ? r.fs * 19 : xTecnica.width
                 x: xTecnica.width - width
@@ -422,10 +448,11 @@ Rectangle {
                 width: xTecnica.anchoIzq
                 // En vertical deja lugar para el texto; acostado, usa todo el alto
                 height: r.apaisado ? parent.height - y - filaFases.height - r.m * 0.6
+                                   : r.filmando ? Math.min(width * 1.25, parent.height * 0.58)
                                    : Math.min(width * 0.8, parent.height * 0.42)
                 clip: true
-                activa: xTecnica.visible && Qt.application.state === Qt.ApplicationActive
-                lenta: ajustes.lenta
+                activa: xTecnica.visible && (Qt.application.state === Qt.ApplicationActive || r.filmando)
+                lenta: r.grabando ? grabador.lenta : ajustes.lenta
                 onPasoA: (f) => r.fase = f
                 Accessible.role: Accessible.Graphic
                 Accessible.name: r.t ? "Animación de " + r.t[0] + ", " + Tecnicas.fases(r.tecnica)[r.fase].toLowerCase() : ""
@@ -452,6 +479,7 @@ Rectangle {
 
             Flickable {
                 id: flTexto
+                visible: !r.filmando
                 x: r.apaisado ? xTecnica.anchoIzq + r.m : 0
                 y: r.apaisado ? dibujo.arriba : filaVista.y + filaVista.height + r.m * 0.6
                 width: r.apaisado ? parent.width - x : parent.width
@@ -462,10 +490,12 @@ Rectangle {
                     id: colTexto
                     width: flTexto.width
                     spacing: r.fs * 0.6
+                    Letra { visible: r.avisoVideo !== ""; width: parent.width; text: r.avisoVideo; color: r.avisoMalo ? "#ff8a80" : "#8dff9a"; font.pixelSize: r.fs * 1.1 }
                     Letra { visible: r.avisoVoz !== ""; width: parent.width; text: r.avisoVoz; color: "#ff8a80"; font.pixelSize: r.fs * 0.85 }
                     Letra { width: parent.width; text: r.t ? r.t[4 + r.fase] : ""; font.pixelSize: r.fs * 1.15; lineHeight: 1.1 }
                     Letra { width: parent.width; text: r.t ? "Para recordar: " + r.t[7] : ""; color: r.destacado }
                     Letra { width: parent.width; text: r.t ? r.t[2] + ". " + r.t[3] : ""; color: "#dddddd"; font.pixelSize: r.fs * 0.9 }
+                    Letra { visible: !r.apaisado; width: parent.width; text: "Ctrl + G: grabar un video de esta técnica"; color: "#dddddd"; font.pixelSize: r.fs * 0.9 }
                 }
                 Connections {
                     target: r
@@ -474,8 +504,22 @@ Rectangle {
                 }
             }
 
+            // En el video, el texto de la fase ocupa lo que queda
+            Letra {
+                visible: r.filmando
+                y: filaFases.y + filaFases.height + r.m
+                width: parent.width
+                height: parent.height - y
+                text: r.t ? r.t[4 + r.fase] : ""
+                font.pixelSize: r.fs * 1.5
+                fontSizeMode: Text.Fit
+                minimumPixelSize: 10
+                lineHeight: 1.1
+            }
+
             Column {
                 id: botones
+                visible: !r.filmando
                 anchors.bottom: parent.bottom
                 x: flTexto.x
                 width: flTexto.width
@@ -504,5 +548,15 @@ Rectangle {
                 }
             }
         }
+    }
+
+    Grabador {
+        id: grabador
+        anchors.fill: parent
+        escena: dibujo
+        fs: r.fs
+        velocidadVoz: [-0.35, -0.1, 0.2][ajustes.velocidad]
+        onPasoFase: (f) => r.fase = f
+        onAviso: (texto, malo) => { r.irAFase(0); r.avisar(texto, malo) }
     }
 }

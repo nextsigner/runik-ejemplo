@@ -49,6 +49,22 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - Los puntos amarillos con punta marcan el recorrido de una mano; los rojos, el de una pierna o el de la caída.
 - En los saludos, posturas y caídas las tres partes son pasos, y en el suelo son entrada, posición y control.
 
+## Grabar un video
+
+Con una técnica abierta y el celular **en vertical**, **Ctrl + G** graba un video en `Descargas/<nombre de la técnica>.mp4`:
+
+1. Android pide permiso para grabar la pantalla, cada vez. Si deja elegir, hay que compartir la pantalla completa.
+2. Dos segundos quieto, y la voz explica: presentación, kuzushi, tsukuri y kake, a velocidad normal.
+3. Avisa que sigue en cámara lenta y muestra la técnica entera mientras la cámara da una vuelta alrededor.
+4. Tres segundos de pausa y el cierre: "Creado en Runik".
+
+Dura entre uno y un minuto y medio, según la técnica. En horizontal no graba y avisa. Mientras graba no hay botones y los toques no
+hacen nada; **Ctrl + G** o **Escape** cancelan sin guardar. Si ya había un video de esa técnica, lo reemplaza. Conviene activar
+*No molestar*, para que no aparezcan notificaciones.
+
+La primera vez descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin), que tiene que ser la versión 1.1.0 o
+más nueva.
+
 ## Archivos
 
 - `tecnicas.js`: los cinturones, los textos y cómo se pronuncian los nombres japoneses.
@@ -65,5 +81,7 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - `Escena.qml`: la escena en QtQuick3D, la cámara y las flechas.
 - `cuerpo/`: las piezas del judoca (formato `.mesh`), hechas con `python3 herramientas/judoca.py`. No hay modelos de terceros.
 - `Judo.qml`: las pantallas y la voz (Qt TextToSpeech). `main.qml` la carga y, si falla, muestra el error.
+- `Grabador.qml` y `guion.js`: el video de Ctrl + G. El orden, los tiempos y lo que se dice están en `guion.js`;
+  `node pruebas/guion.js osotogari` lo muestra paso por paso.
 - `node pruebas/tecnicas.js`: recorre las 91 técnicas cuadro por cuadro y comprueba textos, articulaciones y agarres.
 - `pruebas/ver.js`: dibuja en la PC las técnicas que se le pidan, para mirarlas (necesita playwright).

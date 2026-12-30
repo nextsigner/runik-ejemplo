@@ -17,6 +17,12 @@ Item {
     property bool lenta: false
     property bool activa: true
     signal pasoA(int fase)                   // en la técnica completa, empezó otra fase
+    // Para grabar el video (Grabador.qml)
+    property bool quieta: false              // se queda en la primera pose
+    property bool repite: true               // si no, se queda en la última
+    property real girando: 0                 // la cámara gira sola: grados por segundo
+    signal llego()                           // terminó el movimiento
+    function enPausa() { return !!peli && !quieta && reloj >= peli.dura + 0.5 * velocidad }
 
     property var fases: null                 // las tres fases de la técnica
     property var peli: null                  // lo que se está pasando: ver rodar(), en esqueleto.js
@@ -125,9 +131,11 @@ Item {
             let dt = Math.min(0.1, frameTime)
             e.latido += dt
             e.ritmo = Math.min(4, dt * 60)
-            e.reloj += dt * e.velocidad
+            let antes = e.reloj
+            if (!e.quieta) e.reloj += dt * e.velocidad
+            if (e.girando !== 0) e.giro += dt * e.girando
             // la pausa del final dura lo mismo en cámara lenta
-            if (e.reloj > e.peli.dura + e.espera * e.velocidad) {
+            if (e.repite && e.reloj > e.peli.dura + e.espera * e.velocidad) {
                 e.reloj = 0
                 if (e.completa) { e.fase = 0; e.pasoA(0) }
                 e.dibujar(true)
@@ -138,6 +146,9 @@ Item {
                 if (f !== e.fase) { e.fase = f; e.pasoA(f) }
             }
             e.dibujar(false)
+            // Al final: quien escucha puede poner otra película
+            let fin = e.peli.dura + 0.5 * e.velocidad
+            if (antes < fin && e.reloj >= fin) e.llego()
         }
     }
 
