@@ -49,6 +49,9 @@ Es una ayuda para repasar y no reemplaza a un profesor.
 - Los puntos amarillos con punta marcan el recorrido de una mano; los rojos, el de una pierna o el de la caída.
 - En los saludos, posturas y caídas las tres partes son pasos, y en el suelo son entrada, posición y control.
 
+- **F5** pregunta si se quiere actualizar la aplicación. Con las flechas o Tab se elige **Sí** o **No**, y Enter (también el del
+  teclado numérico) confirma. Con **Sí**, Runik descarga la última versión de la app que se está usando y la vuelve a abrir.
+
 ## Grabar un video
 
 Con una técnica abierta y el celular **en vertical**, **Ctrl + G** graba un video en `Descargas/<nombre de la técnica>.mp4`:
@@ -60,8 +63,8 @@ Con una técnica abierta y el celular **en vertical**, **Ctrl + G** graba un vid
 4. Avisa que sigue en cámara lenta y muestra la técnica entera mientras la cámara da una vuelta alrededor.
 5. Tres segundos de pausa y el cierre, de 7 segundos: "Creado en Runik" y, al pie, "Buenos Aires Argentina 2027".
 
-Dura cerca de un minuto y medio, según la técnica. En horizontal no graba y avisa. Mientras graba no hay botones y los toques no
-hacen nada; **Ctrl + G** o **Escape** cancelan sin guardar. Si ya había un video de esa técnica, lo reemplaza. Conviene activar
+Dura cerca de un minuto y medio, según la técnica. En horizontal no graba y avisa. Desde que se aprieta Ctrl + G se ve
+solo la escena, a pantalla completa, sin botones ni textos, y los toques no hacen nada; **Ctrl + G** o **Escape** cancelan sin guardar. Si ya había un video de esa técnica, lo reemplaza. Conviene activar
 *No molestar*, para que no aparezcan notificaciones.
 
 La primera vez descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin), que tiene que ser la versión 1.1.0 o
@@ -85,5 +88,6 @@ más nueva.
 - `Judo.qml`: las pantallas y la voz (Qt TextToSpeech). `main.qml` la carga y, si falla, muestra el error.
 - `Grabador.qml` y `guion.js`: el video de Ctrl + G. El orden, los tiempos y lo que se dice están en `guion.js`;
   `node pruebas/guion.js osotogari` lo muestra paso por paso.
+- `Actualizacion.qml`: el cuadro de F5. No depende del resto: se puede copiar a cualquier app de Runik (cómo, al principio del archivo).
 - `node pruebas/tecnicas.js`: recorre las 91 técnicas cuadro por cuadro y comprueba textos, articulaciones y agarres.
 - `pruebas/ver.js`: dibuja en la PC las técnicas que se le pidan, para mirarlas (necesita playwright).

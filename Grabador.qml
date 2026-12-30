@@ -11,7 +11,7 @@ Item {
     property real velocidadVoz: -0.1
     property string tecnica: ""
     property bool activo: false              // desde Ctrl+G hasta que el archivo queda guardado
-    property bool filmando: false            // ya se ve como en el video, sin botones ni carteles
+    property bool filmando: false            // ya se ve como en el video, sin carteles
     property bool lenta: false
     property var placas: []                  // ver placas(), en guion.js
     property int placa: -1                   // la que se ve, o -1
